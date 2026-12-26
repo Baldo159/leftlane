@@ -2,70 +2,52 @@
 
 <img src="assets/banner.svg" alt="Leftlane" width="60%">
 
-**Run the same checks in your editor, in a coding agent and on GitHub.**
+**Run the same checks in your editor, in a coding agent, and on GitHub.**
 
-[Set up a project](#start) · [Run a ticket](#one-ticket-one-loop) · [Team rollout](TEAM.md) · [Prompt snippets](SNIPPETS.md) · [Agent compatibility](ECOSYSTEM.md) · [Security](SECURITY.md)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Docs](#docs) · [Security](.github/SECURITY.md)
 
 </div>
 
-Leftlane installs shell scripts, Git hooks and agent settings in your repository. It tests the installation by introducing failures in a disposable copy. You can see which controls caught them, which failed and which still need a person.
+Leftlane installs minimal scripts, Git hooks, and agent settings in your repository, then proves the setup works by injecting real failures into a throwaway copy.
 
-Use it with a trusted project. The scripts run project code with your account. **A Git worktree separates edits. It does not isolate credentials or network access.** Check [the tested versions and limits](ECOSYSTEM.md) before granting unattended access.
+## Quick start
 
-## Start
+Requires `git`, `perl`, `jq`, and a POSIX shell (on Windows, use WSL2). For GitHub automation, also install and authenticate `gh`.
 
-You need Git, Perl, jq and a POSIX shell. On Windows use WSL2. For GitHub automation you also need an authenticated GitHub CLI. Start with a clean branch in a non-production project.
+1. Clone this repository outside your project.
+2. Open your project in your coding agent and ask it to follow [docs/setup.md](docs/setup.md) on a branch.
+3. Review the diff and the `verify.sh` output (`clear`, `blocked`, or `your turn`). Fix every `blocked` item before merging.
 
-1. Clone [Leftlane](https://github.com/arnelkujevic/leftlane) outside your project. Review [SETUP.md](SETUP.md) and [the scripts](https://github.com/arnelkujevic/leftlane/tree/main/scripts) at the revision you intend to use.
-2. Open your project in the agent. Give it the path to that copy and this request.
+To update an existing installation, run `sh <kit>/update.sh .` and see [docs/upgrade.md](docs/upgrade.md).
 
-   > Follow SETUP.md from the reviewed copy. Work on a branch. Preserve existing restrictions. Show me what changed, the verification report and any manual steps. Leave merging and GitHub settings to me.
+## How it works
 
-3. Inspect the diff and the report. Resolve each blocked check. Assign manual steps to an owner and repeat verification after the settings change.
-
-<details>
-<summary>Example report from a project with its push hook deliberately removed</summary>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/run-dark.svg">
-  <img src="assets/run-light.svg" alt="Two pushes got through. Trusting the folder in Gemini still requires a person." width="100%">
-</picture>
-
-`clear` means the probe passed. `blocked` means the setup missed a required check. `your turn` identifies work that needs a person. Keep the final output with the setup PR.
-
-</details>
-
-## One ticket, one loop
-
-One agent follows a change from the first failing example to a working result. Keep the failing input, the affected code and the test output together. Bring in another reader when an independent check is worth the extra call.
-
-```mermaid
-flowchart LR
-    A[Reproduce] --> B[Change one behavior]
-    B --> C[Check and try]
-    C -->|Failure| B
-    C -->|Pass| D[Review the diff]
-    D -->|Important issue| B
-    D -->|Ready| E[Human merge decision]
-```
-
-| In a configured project | What happens |
-| --- | --- |
-| `sh scripts/check.sh` | Runs the project's checks. GitHub CI uses the same entry point. |
-| `sh scripts/try.sh` | Exercises a user journey. Inspect the observed result. |
-| `sh scripts/upkeep.sh ticket 12` | Requests issue 12. Repairs and outstanding owner reviews can take priority. Upkeep can open a draft PR. |
-| `sh scripts/upkeep.sh runs` | Prints local history and median time. Counts runs with Important findings or retained repairs. See the draft for the report. |
-
-For a manual change, run the first two commands yourself. For automated upkeep, [see the review limits and failure cases](TEAM.md#automated-upkeep). A human can start `sh scripts/land.sh 41 42` to **merge** selected PRs in sequence. It can ask an agent to resolve conflicts.
-
-## What gets enforced?
-
-| Layer | What it checks | Where it stops |
+| Layer | Enforced by | What it stops |
 | --- | --- | --- |
-| Agent settings and stop hooks | Selected commands and failing checks on supported clients | Behavior depends on client, version and sandbox. opencode has no retry hook here. |
-| Git push hook | Default branch pushes and known secret patterns in outgoing history | Local hooks can be bypassed. Unknown secret formats can pass. |
-| GitHub rules | Required checks and any approvals you configure | Someone must enable the rules and review bypass permissions. |
+| Agent settings and stop hook | `.claude/`, `.codex/`, `.gemini/`, `opencode.json`, `scripts/stop.sh` | Destructive commands, secret reads, and ending a turn on failing checks |
+| Git push hook | `.githooks/pre-push` | Pushes to the default branch and leaked keys anywhere in outgoing history |
+| GitHub rules and CI | `.github/workflows/check.yml`, `ruleset.json` | Merging pull requests with failing checks or missing reviews |
 
-For an existing installation, run `sh <kit>/update.sh .` from your project using a reviewed copy of Leftlane as `<kit>`. Inspect preserved files and new files the updater skipped. [Repeat the pilot checks](TEAM.md#pilot-and-rollback) before rollout.
+| Command | Purpose |
+| --- | --- |
+| `sh scripts/check.sh` | Run the project gate (same entry point locally, in hooks, and in CI) |
+| `sh scripts/try.sh` | Exercise the real program like a user |
+| `sh scripts/upkeep.sh ticket 12` | Work an open issue on a branch and open a draft pull request |
+| `sh scripts/upkeep.sh runs` | Show local unattended run history and medians |
+| `sh scripts/land.sh 41 42` | Merge selected pull requests sequentially after conflict and check gates |
 
-[Architecture](ARCHITECTURE.md) · [Operate](OPERATE.md) · [Design decisions](VISION.md) · [Sources](SOURCES.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Disclaimer](DISCLAIMER.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [MIT license](LICENSE)
+## Docs
+
+| Document | Contents |
+| --- | --- |
+| [docs/setup.md](docs/setup.md) | Agent setup runbook for target projects |
+| [docs/architecture.md](docs/architecture.md) | Five-layer enforcement and verification model |
+| [docs/ecosystem.md](docs/ecosystem.md) | Tested agents, languages, platforms, and limits |
+| [docs/operate.md](docs/operate.md) | Pilot checklist, stop conditions, and drill |
+| [docs/upgrade.md](docs/upgrade.md) | Update and rollback instructions |
+| [CHANGELOG.md](CHANGELOG.md) | Version history |
+| [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) | Contribution and test guide |
+| [.github/SECURITY.md](.github/SECURITY.md) | Threat model and private reporting |
+| [docs/third-party-notices.md](docs/third-party-notices.md) | Font and tool notices |
+
+[MIT license](LICENSE)

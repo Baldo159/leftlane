@@ -13,9 +13,9 @@
 # does not notice a sentence that was turned around, or the loss of anything else: read the diff
 # of the two versions for that. It says nothing about how a model behaves, and bytes are not
 # tokens or money. If you say the same thing in new words, add them to follows().
-here=$(cd "$(dirname "$0")" && pwd)
+here=$(cd "$(dirname "$0")/.." && pwd)
 case $1 in -*) sed -n '2,16s/^# \{0,1\}//p' "$0"; exit 2 ;; esac
-old=$here/replay/ticket-0.2.0.md short=${1:-$here/replay/ticket-short.md} name=${1:+yours}
+old=$here/tests/replay/ticket-0.2.0.md short=${1:-$here/tests/replay/ticket-short.md} name=${1:+yours}
 name=${name:-short}
 [ -s "$short" ] || { echo "cannot read $short" >&2; exit 2; }
 short=$(cd "$(dirname "$short")" && pwd)/$(basename "$short")
@@ -24,7 +24,7 @@ trap 'rm -rf "$tmp"' EXIT
 unset DRY LIMIT CHECK_LIMIT TESTS
 export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 mkdir -p "$tmp/bin" "$tmp/issues"
-sed -n "/^cat >.*bin\/gh\" <<'G'\$/,/^G\$/p" "$here/upkeep.test.sh" | sed '1d;$d' >"$tmp/bin/gh"
+sed -n "/^cat >.*bin\/gh\" <<'G'\$/,/^G\$/p" "$here/tests/upkeep.test.sh" | sed '1d;$d' >"$tmp/bin/gh"
 [ -s "$tmp/bin/gh" ] || { echo "no stand-in for gh in upkeep.test.sh" >&2; exit 2; }
 
 # The project: an order costs its price plus a fee of 5. Without a price there must be no fee
@@ -85,8 +85,9 @@ tasks() { # with the headings that the instruction gives
   if follows order; then set -- "$euros" "$last"; else set -- "$last" "$euros"; fi
   for t; do
     [ "$FAULT" = no-tasks ] || echo "Task: $t"
-    echo "$heads" | sed 'a\
-It works'
+    printf '%s\n' "$heads" | while IFS= read -r h; do
+      [ -z "$h" ] || printf '%s\nIt works\n' "$h"
+    done
   done
 }
 case $ticket in

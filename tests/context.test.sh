@@ -6,7 +6,7 @@
 #
 # GitHub is the stand-in from upkeep.test.sh, and the agent only writes down what it gets. What a
 # real agent loads by itself, such as AGENTS.md, comes on top and is not counted.
-here=$(cd "$(dirname "$0")" && pwd)
+here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 unset DRY LIMIT CHECK_LIMIT TESTS
@@ -14,7 +14,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.
 bad=0
 want() { if eval "$2"; then echo "ok    $1"; else echo "WRONG $1"; bad=1; fi; }
 mkdir "$tmp/bin" "$tmp/part"
-sed -n "/^cat >.*bin\/gh\" <<'G'\$/,/^G\$/p" "$here/upkeep.test.sh" | sed '1d;$d' >"$tmp/bin/gh"
+sed -n "/^cat >.*bin\/gh\" <<'G'\$/,/^G\$/p" "$here/tests/upkeep.test.sh" | sed '1d;$d' >"$tmp/bin/gh"
 [ -s "$tmp/bin/gh" ] || { echo "WRONG no stand-in for gh in upkeep.test.sh"; exit 1; }
 # The first review finds one thing, the second another one, the third nothing
 cat >"$tmp/bin/agent" <<'A'
@@ -138,7 +138,7 @@ printf 'Write to @someone, or me@GUIDE.md. `@GUIDE.md`\n```sh\necho @GUIDE.md\n`
 want "a name, an address and code load nothing" '[ -z "$(imports "$g")" ]'
 
 # The command from CONTRIBUTING.md that reads one section
-grep "^awk -v h=" "$here/CONTRIBUTING.md" | sed "s/## Tickets/## Section 7/; s/SETUP\.md/GUIDE.md/" >"$tmp/section"
+grep "^awk -v h=" "$here/.github/CONTRIBUTING.md" | sed "s/## Tickets/## Section 7/; s|docs/setup\.md|GUIDE.md|" >"$tmp/section"
 want "CONTRIBUTING.md says how to read one section" '[ -s "$tmp/section" ]'
 want "it prints that section and no other" '[ "$(cd "$g" && sh "$tmp/section" | grep -c "^## ")" = 1 ] && (cd "$g" && sh "$tmp/section") | grep -q "Advice number 7\." && ! (cd "$g" && sh "$tmp/section") | grep -Eq "number (6|8|70)\."'
 echo "Reading section 7 gives $(cd "$g" && sh "$tmp/section" | wc -c | tr -d ' ') of $(wc -c <"$g/GUIDE.md" | tr -d ' ') bytes"

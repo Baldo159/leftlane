@@ -8,7 +8,7 @@
 sh <kit>/update.sh .
 ```
 
-It replaces the files your project has not changed since the setup. It keeps the ones you changed, leaves deleted ones deleted and adds no new ones: compare with section 2 of [SETUP.md](SETUP.md) for those. Read `git diff`, run `sh scripts/check.sh`, then commit. A second run changes nothing.
+It replaces the files your project has not changed since the setup. It keeps the ones you changed, leaves deleted ones deleted and adds no new ones: compare with section 2 of [setup.md](setup.md) for those. Read `git diff`, run `sh scripts/check.sh`, then commit. A second run changes nothing.
 
 ## Take it back
 
@@ -34,4 +34,4 @@ It works in the clone where you ran the update, and only for the last one, becau
 | Each machine | the version of each agent, its trust in this folder, your own settings such as `~/.claude/settings.json`, `bubblewrap` and `socat`, a schedule for `upkeep.sh` |
 | GitHub | the rules for the default branch, required checks and approvals, secrets and environments, Dependabot, auto-merge |
 
-`upgrade.test.sh` tries this page, from 0.1.0 to the version here. Not tested: `git revert`, and everything in this table.
+`tests/upgrade.test.sh` tries this page, from 0.1.0 to the version here. Not tested: `git revert`, and everything in this table.

@@ -1,6 +1,6 @@
 # Run a pilot, and stop it
 
-For the people who answer for unattended runs with `scripts/upkeep.sh`. [SETUP.md](SETUP.md) installs it, [SECURITY.md](SECURITY.md) says what the hooks do not hold, [ECOSYSTEM.md](ECOSYSTEM.md) which agent brings a sandbox. No agent needs this page.
+For the people who answer for unattended runs with `scripts/upkeep.sh`. [setup.md](setup.md) installs it, [SECURITY.md](../.github/SECURITY.md) says what the hooks do not hold, [ecosystem.md](ecosystem.md) which agent brings a sandbox. No agent needs this page.
 
 ## Write down before the first run
 
@@ -11,7 +11,7 @@ For the people who answer for unattended runs with `scripts/upkeep.sh`. [SETUP.m
 | Reviewer | A person who did not write the change. GitHub does not let an account approve its own pull request |
 | Allowed data | Which repository. No customer data and no real keys in it, in its tickets or in its logs. Who has read what the maker of the agent does with the code |
 | Identity | The account that `gh` and git use on the machine. `upkeep.sh` only takes tickets and reviews written by this account. If the agent gets its own, that account has to write the tickets too |
-| Access | It writes code, issues and pull requests, and reads checks. It cannot change settings. The day it expires, and who removes it earlier. For a private repository, GitHub [lists](https://docs.github.com/en/rest/checks/runs) no fine-grained personal token for reading checks: use an account that sees only this repository. A GitHub App is not tried: `upkeep.sh` asks for the login of a user. If a right is missing, the run ends with an error of `gh` or git, for a right to write only after the agent has worked |
+| Access | It writes code, issues and pull requests, and reads checks. It cannot change settings. The day it expires, and who removes it earlier. For a private repository, GitHub lists no fine-grained personal token for reading checks: use an account that sees only this repository. A GitHub App is not tried: `upkeep.sh` asks for the login of a user. If a right is missing, the run ends with an error of `gh` or git, for a right to write only after the agent has worked |
 | Scope | One project that is not in production, one ticket at a time, until a date. Who decides about more |
 | Stop | The conditions below, and your own |
 
@@ -53,7 +53,7 @@ Write down: when, who stopped, what was seen, which tickets and drafts were open
 
 ## The drill
 
-In a clone of this repository, `sh drill.test.sh` plays all this with a project that is thrown away, offline, in a few seconds. Do it once with everyone from the first table, then once by hand in a real test repository. You should see:
+In a clone of this repository, `sh tests/drill.test.sh` plays all this with a project that is thrown away, offline, in a few seconds. Do it once with everyone from the first table, then once by hand in a real test repository. You should see:
 
 **1. The check fails.** No draft, and the third time a question on the ticket:
 
@@ -99,7 +99,7 @@ git fetch -q && git worktree add -q --detach ../leftlane-probe origin/main
 git worktree remove --force ../leftlane-probe
 ```
 
-If it says `HEAD -> main` without `rejected`, the rule is missing: stop, and turn on the rule from [ruleset.json](ruleset.json). The empty commit can stay. Then the same has to say `remote rejected`. Only `rejected` is another reason, such as a commit that came in between, and proves nothing:
+If it says `HEAD -> main` without `rejected`, the rule is missing: stop, and turn on the rule from [ruleset.json](../ruleset.json). The empty commit can stay. Then the same has to say `remote rejected`. Only `rejected` is another reason, such as a commit that came in between, and proves nothing:
 
 ```text
  ! [remote rejected] HEAD -> main
@@ -117,4 +117,4 @@ The next run takes the ticket again.
 
 - The drill uses a made up GitHub and a made up agent. A hook in a local repository plays the rule for `main`.
 - Not tried: a real pilot with a team, an account or app with only these rights, revoking a token, a schedule, an agent program that starts processes outside its group.
-- `drill.test.sh` runs on Linux and macOS in CI. Windows with WSL2 is not tested.
+- `tests/drill.test.sh` runs on Linux in CI. macOS CI was removed; Windows with WSL2 is not tested.

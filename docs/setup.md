@@ -66,11 +66,11 @@ Put `perl scripts/limit <seconds>` in front of a step that could hang. The stop 
 
 **Tools:** a command line program such as `gh` before an MCP server, because a server can cost tokens in every session. Take out servers nobody needs. For each that stays, a line in `AGENTS.md` such as "MCP server `name`: what it is for".
 
-**`.github/workflows/check.yml`** installs the tools and runs `sh scripts/check.sh` and `sh scripts/try.sh` on pull requests and on the default branch, in a job called `check`. Read-only, with a timeout, actions pinned to a commit, no `if:`, because a skipped job counts as passed. Start from [the one here](.github/workflows/check.yml). Deploy keys belong in a GitHub environment that only the default branch can use. And leave GitHub auto-merge off if I use `scripts/upkeep.sh`.
+**`.github/workflows/check.yml`** installs the tools and runs `sh scripts/check.sh` and `sh scripts/try.sh` on pull requests and on the default branch, in a job called `check`. Read-only, with a timeout, actions pinned to a commit, no `if:`, because a skipped job counts as passed. Start from [the one here](../.github/workflows/check.yml). Deploy keys belong in a GitHub environment that only the default branch can use. And leave GitHub auto-merge off if I use `scripts/upkeep.sh`.
 
 **`.github/CODEOWNERS`**, only if a second person can approve pull requests. It names who has to approve a change to what decides what passes: `/scripts/`, `/.github/`, `/.githooks/`, `/.agents/`, the folders of the agents, `opencode.json`, `AGENTS.md` and `CLAUDE.md`. If I work alone, leave it out: GitHub lets nobody approve their own pull request, and yours are opened with my account. Then the stop hook names such a change, `scripts/land.sh` does not merge it, and I have to look at it myself.
 
-**`.github/dependabot.yml`** with every package manager you found and `github-actions`, monthly, grouped into one pull request each. Start from [the one here](.github/dependabot.yml).
+**`.github/dependabot.yml`** with every package manager you found and `github-actions`, monthly, grouped into one pull request each. Start from [the one here](../.github/dependabot.yml).
 
 **`AGENTS.md`**, at most 30 lines, only what `README.md` and the code do not say: one `sh` block with the non-standard commands for install, check and a single test, my section 1 answers, and each kept rule with a brief reason. Only commands that end and work in a fresh clone go into the block. Do not add a folder tree, generic coding advice, or tools the agent does not need.
 

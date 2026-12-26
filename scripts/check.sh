@@ -7,10 +7,10 @@ trap 'rm -rf "$out"' EXIT
 red=''
 step() { echo "== $1"; shift; "$@"; }
 tests() { # each prints "ok" for every test that passed. None is as bad as a failed one
-  # These four have to exist, the others run when they are there. agents.test.sh needs the five programs
-  all=$( (printf '%s\n' verify land stop upkeep; ls *.test.sh | sed 's/\.test\.sh$//') | sort -u | grep -vx agents)
+  # These four have to exist, the others run when they are there. tests/agents.test.sh needs the five programs
+  all=$( (printf '%s\n' verify land stop upkeep; ls tests/*.test.sh 2>/dev/null | sed 's|^tests/||; s/\.test\.sh$//') | sort -u | grep -vx agents)
   for t in $all; do
-    (perl scripts/limit 240 sh $t.test.sh; echo $? >"$out/$t.code") >"$out/$t" 2>&1 &
+    (perl scripts/limit 240 sh "tests/$t.test.sh"; echo $? >"$out/$t.code") >"$out/$t" 2>&1 &
   done
   wait
   bad=0
@@ -37,9 +37,15 @@ names() { # earlier names. The address of the repository may keep its own until 
   echo "Fix: replace the old repository name with Leftlane (except the repository URL)."
   return 1
 }
-syntax() { for f in *.sh scripts/*.sh scripts/agent .githooks/*; do sh -n "$f" || return 1; done; perl -c scripts/limit; }
+syntax() {
+  for f in *.sh scripts/*.sh scripts/agent .githooks/* tests/*.sh; do
+    [ -f "$f" ] || continue
+    sh -n "$f" || return 1
+  done
+  perl -c scripts/limit
+}
 links() {
-  for f in *.md .agents/*.md; do
+  for f in *.md docs/*.md .github/*.md .agents/*.md; do
     [ -f "$f" ] || continue
     for l in $(grep -oE '\]\([^)#:]+[)#]' "$f" | sed 's/^](//; s/[)#]$//'); do
       [ -e "$(dirname "$f")/$l" ] || [ -e "$l" ] || { echo "$f: $l does not exist. Fix: update or remove the link in $f."; return 1; }
@@ -48,7 +54,7 @@ links() {
 }
 portable() {
   files=''
-  for f in *.sh scripts/*.sh scripts/agent .githooks/*; do
+  for f in *.sh scripts/*.sh scripts/agent .githooks/* tests/*.sh; do
     [ -f "$f" ] && files="$files $f"
   done
   [ -z "$files" ] && return 0
@@ -107,7 +113,7 @@ parity() {
 }
 external_refs() {
   files=''
-  for f in AGENTS.md ECOSYSTEM.md VISION.md SETUP.md .agents/*.md; do
+  for f in AGENTS.md docs/architecture.md docs/ecosystem.md docs/operate.md docs/setup.md docs/upgrade.md .agents/*.md; do
     [ -f "$f" ] && files="$files $f"
   done
   [ -z "$files" ] && return 0

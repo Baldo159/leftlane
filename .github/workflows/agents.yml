@@ -3,7 +3,7 @@
 name: agents
 on:
   pull_request:
-    paths: [agents.test.*, scripts/stop.sh, scripts/limit, .claude/**, .codex/**, .gemini/**, opencode.json, .github/workflows/agents.yml]
+    paths: [tests/agents.test.*, scripts/stop.sh, scripts/limit, .claude/**, .codex/**, .gemini/**, opencode.json, .github/workflows/agents.yml]
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
@@ -25,4 +25,4 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           for p in /etc/apparmor.d/bwrap*; do [ ! -f "$p" ] || sudo apparmor_parser -R "$p"; done
       - run: npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli @xai-official/grok "${{ matrix.opencode }}"
-      - run: STRICT=1 sh agents.test.sh
+      - run: STRICT=1 sh tests/agents.test.sh
