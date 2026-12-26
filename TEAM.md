@@ -30,6 +30,8 @@ For a prompt comparison, use the same starting commit, model, effort and tools i
 3. When the default branch contains a nonempty `.agents/review.md`, upkeep calls the agent again to review. After an Important finding it can try up to two repairs. Each successful repair gets another review. A failed repair leaves the last green change in place.
 4. Read the last report in the draft. A failed review means the result is unknown. A green check can coexist with unresolved findings. Assign a human before merging.
 
+`AGENT_BUDGET_SECONDS=5400` limits the time that the writer, the reviews and the repairs of one job take together. When it is used up, no further agent starts. The last green change still becomes a draft, which says that the review is incomplete. The checks have their own limit and do not count.
+
 The two-repair limit applies to this review loop. Repairing an existing red PR is a separate job. To disable the automated second look, remove the review file through a reviewed change on the default branch. For strictly independent review, use the manual path below.
 
 ## Separate trust boundaries
