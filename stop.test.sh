@@ -39,6 +39,10 @@ perl -e 'print "FAIL: single_line_assertion " . ("x" x 9500) . " single_line_end
 stop oneline; want "red: single long line keeps first failure, gap marker and end within limit" 'is ".decision == \"block\" and (.reason | utf8bytelength <= 8200 and contains(\"FAIL: single_line_assertion\") and contains(\"omitted\") and contains(\"single_line_end\"))"'
 perl -e 'print "FAIL  utf8_assertion: üñîçødé\n"; print(("€" x 40) . "\n") for 1..90; print "utf8 final: 日本語\n"' >out
 stop utf8; want "red: long UTF-8 log stays valid UTF-8 and keeps first failure and final diagnostic" 'is ".decision == \"block\" and (.reason | utf8bytelength <= 8200 and contains(\"FAIL  utf8_assertion: üñîçødé\") and contains(\"omitted\") and contains(\"utf8 final: 日本語\"))"'
+perl -e 'print "installing NoException helper\ncompiling HttpException.java\n"; print "setup $_ " . ("s" x 110) . "\n" for 1..65; print "FAIL  real_bug: expected 1 got 2\n"; print "teardown $_ " . ("t" x 110) . "\n" for 1..90; print "final_diag\n"' >out
+stop exc; want "red: setup lines naming Exception do not hide the first real failure" 'is ".decision == \"block\" and (.reason | utf8bytelength <= 8200 and contains(\"FAIL  real_bug: expected 1 got 2\") and contains(\"omitted\") and contains(\"final_diag\"))"'
+perl -e 'print "✖ node_test_failure (1.2ms)\n"; print "teardown $_ " . ("t" x 110) . "\n" for 1..90; print "node final diag\n"' >out
+stop nodex; want "red: node --test heavy cross marker keeps first failure and final diagnostic" 'is ".decision == \"block\" and (.reason | utf8bytelength <= 8200 and contains(\"✖ node_test_failure\") and contains(\"omitted\") and contains(\"node final diag\"))"'
 perl -e 'print "FAIL  before_hang: assertion failed\n"; print "teardown $_ " . ("t" x 110) . "\n" for 1..90; print "waiting before hang\n"' >out
 rm red; touch hang; began=$(date +%s); export CHECK_LIMIT=1; stop three
 want "a check that hangs is ended, and the agent told why" 'is ".reason | contains(\"did not finish in 1 seconds\")" && [ $(($(date +%s) - began)) -lt 10 ]'
