@@ -11,7 +11,8 @@ For a change:
 3. If you touched the stop hook or the settings of an agent, also run `sh agents.test.sh`.
 4. Open a pull request that says what went wrong before.
 
-Run `sh upkeep.test.sh | grep '^prompt '` before and after a prompt change.
+Run `sh upkeep.test.sh | grep -E '^(prompt|WRONG) '` before and after a prompt change.
+A smaller number only counts without a `WRONG` line.
 The offline agent counts calls and input bytes in order for a small ticket
 and its review. The repaired case adds a fix and another review.
 

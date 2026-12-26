@@ -157,10 +157,8 @@ echo '{"comments":[]}' >"$i/3.comments"
 # Count every argument delivered to the stub, including follow-up reviews.
 calls() { [ "$(wc -l <"$HUB/bytes")" -eq "$1" ]; }
 focused() { ! grep -E 'unrelated-fixture-data|optional-snippet-fixture' "$HUB"/input.* >/dev/null; }
-task() {
-  for path in 'Fee is 5' scripts/check.sh docs/ü.md NOTES.md 'lib/*.sh' README.md 'scripts/*.sh'; do
-    grep -Fq "$path" "$1" || return 1
-  done
+task() { # both sections of the ticket, each under its own heading
+  perl -0777 -e '($ticket, $prompt) = map { open my $f, "<", $_ or die; <$f> } @ARGV; $ticket =~ s/.*?(?=^### )//ms; $ticket =~ s/\s+\z//; exit(index($prompt, $ticket) < 0)' "$i/12" "$1"
 }
 measure() {
   rm -f "$HUB"/input.*
