@@ -121,7 +121,7 @@ sed "s/<group>/$lead/" "$tmp/kill.sh" >"$tmp/kill"; sh "$tmp/kill"
 wait $lead; code=$?
 want "the group ends the agent too" 'soon "! kill -0 $agent 2>/dev/null" && [ $code != 0 ]'
 sed -n '/^ls .*upkeep-lock/,/^git ls-remote/p' "$guide" >"$tmp/left.sh"
-soon '! ls .git | grep -q upkeep-lock' # the shell that leads can be gone before upkeep.sh has tidied up
+soon '! ls .git | grep -q upkeep-lock && ! sh "$tmp/find.sh" | grep -q "^ *$up "' # the shell that leads can be gone before upkeep.sh has tidied up
 { sh "$tmp/find.sh" | grep "^ *$up "; sh "$tmp/left.sh" 2>/dev/null; } >"$tmp/out"; cat "$tmp/out"; cat "$tmp/out" >>"$tmp/all"
 want "nothing is left: no run, no lock, no worktree, no branch" '[ "$(grep -c . "$tmp/left.sh")" = 3 ] && ! grep -q upkeep-lock "$tmp/out" && [ "$(git worktree list | wc -l)" -eq 1 ] && ! grep -q "ticket/6" "$tmp/out" && ! grep -q "upkeep\.sh" "$tmp/out"'
 echo 999999 >.git/upkeep-lock-ticket-6 # as after a run that was ended with kill -9
