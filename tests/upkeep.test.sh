@@ -11,7 +11,7 @@ perl -e 'print "unrelated-fixture-data\n" x 4096' >unrelated.txt
 echo optional-snippet-fixture >SNIPPETS.md
 cleanup_marker="project-cleanup-$$"
 printf '\n%s\n' "$cleanup_marker" >>.agents/cleanup.md
-echo '[ ! -f red ] && [ -z "$AGENT$DRY$LIMIT" ] && { [ -z "$CHECK_LOG" ] || echo run >>"$CHECK_LOG"; }' >scripts/check.sh; git add .; git commit -qm base; git push -q origin trunk; git remote set-head origin -a >/dev/null
+echo '[ ! -f red ] && [ -z "$AGENT$DRY$LIMIT$AGENT_BUDGET_SECONDS" ] && { [ -z "$CHECK_LOG" ] || echo run >>"$CHECK_LOG"; }' >scripts/check.sh; git add .; git commit -qm base; git push -q origin trunk; git remote set-head origin -a >/dev/null
 
 # gh: issues/<n> holds title and body, issues/<n>.comments one JSON list, open/<branch> an open pull request
 cat >"$tmp/bin/gh" <<'G'
@@ -569,7 +569,7 @@ want "disabled review opening shows checks, revision, zero repairs and disabled 
 rm -f "$HUB/bytes" "$HUB"/input.*
 git rm -qf scripts/try.sh; git commit -qm "No try"; git push -q origin trunk
 
-echo '[ ! -f red ] && [ -z "$AGENT$DRY$LIMIT" ] && { for f in *.test.sh; do [ ! -f "$f" ] || sh "$f" || exit 1; done; }' >scripts/check.sh
+echo '[ ! -f red ] && [ -z "$AGENT$DRY$LIMIT$AGENT_BUDGET_SECONDS" ] && { for f in *.test.sh; do [ ! -f "$f" ] || sh "$f" || exit 1; done; }' >scripts/check.sh
 git commit -qam 'run test files'; git push -q origin trunk
 run 'echo "exit 0" >tautology.test.sh; echo "Add tautology test"' cleanup
 want "a changed test that passes on the base commit is warned in the body" "[ \$code = 0 ] && [ -f '$HUB/body' ] && grep -q 'also passed on the base commit' '$HUB/body'"
@@ -578,8 +578,8 @@ want "also one that is called test_ in any language" "grep -q 'also passed on th
 run 'echo "[ -f impl ]" >real.test.sh; echo x >impl; echo "Add feature with test"' cleanup
 want "a changed test that fails on the base commit has no warning" "[ \$code = 0 ] && [ -f '$HUB/body' ] && ! grep -q 'also passed on the base commit' '$HUB/body'"
 
-echo '[ ! -f red ] && [ -z "$AGENT$DRY$LIMIT" ] && { for f in *.test.sh; do [ ! -f "$f" ] || sh "$f" || { [ -z "$CHECK_LOG" ] || echo fail >>"$CHECK_LOG"; exit 1; }; done; [ -z "$CHECK_LOG" ] || echo pass >>"$CHECK_LOG"; }' >scripts/check.sh
-echo '[ -z "$AGENT$DRY$LIMIT" ] && [ "$(cat fee 2>/dev/null)" = 5 ] && { [ -z "$TRY_LOG" ] || echo pass >>"$TRY_LOG"; }' >scripts/try.sh
+echo '[ ! -f red ] && [ -z "$AGENT$DRY$LIMIT$AGENT_BUDGET_SECONDS" ] && { for f in *.test.sh; do [ ! -f "$f" ] || sh "$f" || { [ -z "$CHECK_LOG" ] || echo fail >>"$CHECK_LOG"; exit 1; }; done; [ -z "$CHECK_LOG" ] || echo pass >>"$CHECK_LOG"; }' >scripts/check.sh
+echo '[ -z "$AGENT$DRY$LIMIT$AGENT_BUDGET_SECONDS" ] && [ "$(cat fee 2>/dev/null)" = 5 ] && { [ -z "$TRY_LOG" ] || echo pass >>"$TRY_LOG"; }' >scripts/try.sh
 git add scripts/check.sh scripts/try.sh; git commit -qm 'trace check and try'; git push -q origin trunk
 roles() { [ "$(paste -sd ' ' "$HUB/roles")" = "$1" ]; }
 trace_reset() { rm -f "$HUB"/input.* "$CHECK_LOG" "$TRY_LOG"; : >"$HUB/bytes"; : >"$HUB/roles"; }
@@ -600,7 +600,7 @@ git push -q origin --delete ticket/12
 trace_reset
 run 'echo "Question: Net or gross? I would take gross."' ticket 12
 want "author-only question stops after one writer call without publishing" "[ \$code = 0 ] && calls 1 && roles writer && [ ! -s '$CHECK_LOG' ] && [ ! -s '$TRY_LOG' ] && [ ! -f '$HUB/created' ] && ! on ticket/12 && grep -q '^Question: Net or gross?' '$HUB/commented' && recorded 'ticket 12 question off none'"
-perl -pe 'if (/sh "\$here\/agent" "\$prompt"/) { $_ = "(cd \"\$tmp/w\" && perl \"\$here/limit\" \"\${LIMIT:-3600}\" sh \"\$here/agent\" \"Plan this task: \$title\") >/dev/null 2>&1\n" . $_ }' scripts/upkeep.sh >scripts/upkeep-plan.sh
+perl -pe 'if (/^run_agent "\$prompt"/) { $_ = "(cd \"\$tmp/w\" && perl \"\$here/limit\" \"\${LIMIT:-3600}\" sh \"\$here/agent\" \"Plan this task: \$title\") >/dev/null 2>&1\n" . $_ }' scripts/upkeep.sh >scripts/upkeep-plan.sh
 trace_reset
 rm -f "$HUB/created" "$HUB/body" "$HUB/commented" "$HUB/prompt"
 export DO="$routine_do"
@@ -610,7 +610,7 @@ want "injected redundant planning call is caught even when outcome passes" "[ \$
 unset LOOK_OUT CHECK_LOG TRY_LOG
 rm -f "$HUB/bytes" "$HUB/roles" "$HUB"/input.* "$HUB/check-runs" "$HUB/try-runs"
 git rm -qf .agents/review.md scripts/try.sh
-echo '[ ! -f red ] && [ -z "$AGENT$DRY$LIMIT" ]' >scripts/check.sh
+echo '[ ! -f red ] && [ -z "$AGENT$DRY$LIMIT$AGENT_BUDGET_SECONDS" ]' >scripts/check.sh
 git commit -qam 'restore check.sh'; git push -q origin trunk
 
 echo "7 upkeep/cleanup" >"$HUB/red"; was=$(git -C "$tmp/remote.git" rev-parse upkeep/cleanup)
@@ -687,6 +687,35 @@ run 'echo fixed >repaired' ticket
 want "the reviewer sees the prior repair comment" "grep -q 'Keep whole cents' '$HUB/review-prompt'"
 rm -f "$HUB/said"
 rm -f "$HUB/open-upkeep-cleanup" "$HUB/prs" "$HUB/reviews" "$HUB/rcomments" "$HUB/red"
+
+# One time for all agents of a job. calls counts writer, reviewer and repairs
+cp "$here/.agents/review.md" .agents/; git add .; git commit -qm "Second look for the budget" >/dev/null; git push -q origin trunk
+agents() { [ "$(paste -sd ' ' "$HUB/roles")" = "$1" ]; }
+budget() { : >"$HUB/roles"; export AGENT_BUDGET_SECONDS="$1"; run "$2" cleanup; unset AGENT_BUDGET_SECONDS; }
+for b in 0 -1 1.5 ten "5 5" 9999999999; do
+  budget "$b" 'echo x >new'; want "a budget of \"$b\" is refused before anything starts" '[ $code = 2 ] && has "whole number of seconds" && agents ""'
+done
+export LOOK_OUT="Nothing found"
+budget 60 'echo x >fee'; want "enough time: the same calls as without a budget" '[ $code = 0 ] && agents "writer reviewer" && grep -q "Review: clean" "$HUB/body"'
+budget "" 'echo x >fee'; want "without a budget nothing changes" '[ $code = 0 ] && agents "writer reviewer" && grep -q "You have 60 minutes" "$HUB/prompt"'
+budget 0120 'echo x >fee'; want "the writer is told the smaller time" '[ $code = 0 ] && grep -q "You have 2 minutes" "$HUB/prompt"'
+export LIMIT=60; budget 600 'echo x >fee'; unset LIMIT; want "the limit of one agent stays" '[ $code = 0 ] && grep -q "You have 1 minutes" "$HUB/prompt"'
+budget 1 'sleep 30; echo x >fee'; want "the writer is ended when the time is used up" '[ $code = 1 ] && has "AGENT_BUDGET_SECONDS=1) was used up" && agents writer && [ ! -f "$HUB/created" ]'
+# From here the clock for the budget is a file, so that no test depends on how fast this machine is
+real=$(command -v perl); echo 0 >"$HUB/clock"
+printf '#!/bin/sh\ncase $1 in -MTime::HiRes=time) cat "$HUB/clock" ;; *) exec "%s" "$@" ;; esac\n' "$real" >"$tmp/bin/perl"; chmod +x "$tmp/bin/perl"
+printf '#!/bin/sh\necho $(($(cat "$HUB/clock") + $1)) >"$HUB/clock"\n' >"$tmp/bin/takes"; chmod +x "$tmp/bin/takes"
+budget 100 'echo x >fee; takes 99100'; want "no time left for the second look: no further agent starts, and the draft says so" '[ $code = 0 ] && agents writer && grep -q "was used up, nobody has looked at this" "$HUB/body" && grep -q "Review: incomplete" "$HUB/body" && on upkeep/cleanup'
+export LOOK_DO='sleep 30'
+budget 100 'echo x >fee; takes 98500'; want "the second look is ended too" '[ $code = 0 ] && agents "writer reviewer" && grep -q "Review: incomplete" "$HUB/body"'
+export LOOK_DO='' LOOK_OUT='1. **Important** a:1 wrong' FIX_DO='echo half >fee; sleep 30'
+budget 100 'echo green >fee; takes 97000'; want "the repair is ended, and the last green change stays" '[ $code = 0 ] && agents "writer reviewer fix" && grep -q "a:1 wrong" "$HUB/body" && grep -q "was used up, so this is not repaired" "$HUB/body" && [ "$(git -C "$tmp/remote.git" show upkeep/cleanup:fee)" = green ]'
+export LOOK_DO='takes 20000'
+budget 100 'echo green >fee; takes 80000'; want "no time left for the repair: it does not start" '[ $code = 0 ] && agents "writer reviewer" && grep -q "so this is not repaired" "$HUB/body" && [ "$(git -C "$tmp/remote.git" show upkeep/cleanup:fee)" = green ]'
+export LOOK_DO='' FIX_DO='echo better >fee; takes 50000'
+budget 100 'echo green >fee; takes 50000'; want "after a repair without time for the next look, the repair stays and is not called reviewed" '[ $code = 0 ] && agents "writer reviewer fix" && grep -q "Repairs kept: 1" "$HUB/body" && grep -q "Review: incomplete" "$HUB/body" && [ "$(git -C "$tmp/remote.git" show upkeep/cleanup:fee)" = better ]'
+rm "$tmp/bin/perl" "$tmp/bin/takes"
+unset LOOK_DO LOOK_OUT FIX_DO; rm -f "$HUB/roles"
 
 ab=$tmp/agent-bin; mkdir -p "$ab"
 ln -s /bin/sh "$ab/sh"
