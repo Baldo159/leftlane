@@ -6,7 +6,7 @@ Updates unchanged Leftlane defaults in a project while keeping project edits.
   sh update.sh <project>           updates unchanged files from this kit and refreshes .agents/installed
   sh update.sh --undo <project>    puts back what the last update replaced in this clone, or changes nothing
 
-The replaced files are kept in the .git folder until then. UPGRADE.md says what is not in there.
+The replaced files are kept in the .git folder until then. docs/upgrade.md says what is not in there.
 E
   exit 2
 }

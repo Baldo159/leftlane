@@ -5,7 +5,7 @@ What changes for people who use Leftlane, newest first. Versions follow [Semanti
 ## Unreleased
 
 - `sh scripts/upkeep.sh ticket 12` does issue 12 instead of the oldest one.
-- `sh <kit>/update.sh --undo .` takes the last update back, also after a commit or if it broke off. [UPGRADE.md](UPGRADE.md) says what it does not bring back.
+- `sh <kit>/update.sh --undo .` takes the last update back, also after a commit or if it broke off. [docs/upgrade.md](docs/upgrade.md) says what it does not bring back.
 - The setup gives each rule it keeps in `AGENTS.md` a short reason.
 - `verify.sh` also finds processes left behind by a check where `ps` is not allowed, such as in the sandbox of Codex.
 - The stop hook keeps the error when a check prints very long lines, and no longer hangs on them.
@@ -59,5 +59,5 @@ The first public version.
 - Setup by an agent in any project, new or existing: one check, stop hook, push hook, `AGENTS.md`, CI, Dependabot and an issue form.
 - The setup writes the version and what it installed to `.agents/installed`, so that a later version can tell the difference. The update itself does not exist yet.
 - `verify.sh` tries every part and says **clear**, **blocked** or **your turn**.
-- Claude Code, Codex, Gemini CLI, Grok Build and opencode, tested with the real programs. [ECOSYSTEM.md](ECOSYSTEM.md) says what each can do.
+- Claude Code, Codex, Gemini CLI, Grok Build and opencode, tested with the real programs. [docs/ecosystem.md](docs/ecosystem.md) says what each can do.
 - `scripts/land.sh` merges pull requests one after another. `scripts/upkeep.sh` does a cleanup or works on a ticket.
