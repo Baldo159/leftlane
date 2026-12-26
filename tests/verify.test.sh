@@ -7,10 +7,10 @@
 #
 # Needs git, jq, perl and the tool of each language.
 # The hooks and the settings are the ones of this repository, as SETUP.md hands them on.
-here=$(cd "$(dirname "$0")" && pwd)
+here=$(cd "$(dirname "$0")/.." && pwd)
 if [ $# -gt 1 ]; then
   red=0
-  for l; do echo "== $l"; sh "$here/verify.test.sh" "$l" || red=1; done
+  for l; do echo "== $l"; sh "$here/tests/verify.test.sh" "$l" || red=1; done
   exit $red
 fi
 lang=${1:-node} tool=${1:-node}

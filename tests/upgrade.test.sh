@@ -3,7 +3,7 @@
 # commands from UPGRADE.md.
 #
 # Needs the tag v0.1.0. A clone without tags gets that one from origin.
-here=$(cd "$(dirname "$0")" && pwd)
+here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 old=2c2b3b02c366e27e69f1351d035f547bd295abf7
@@ -16,8 +16,8 @@ mkdir "$tmp/old"; git -C "$here" archive "$old" | tar -xf - -C "$tmp/old"
 kit=$tmp/new; mkdir "$kit"
 (cd "$here" && cp -Rp VERSION update.sh snapshot.sh scripts .githooks .agents .github .claude .codex .gemini opencode.json "$kit/")
 # The commands of UPGRADE.md, as they stand there, in a shell of their own
-page() { awk -v s="## $1" '/^## / {on = $0 == s} on && /^```/ {f = !f; next} on && f' "$here/UPGRADE.md" | K=$kit perl -pe 's/<kit>/$ENV{K}/g'; }
-page "Update" >"$tmp/update"; page "Take it back" >"$tmp/undo"
+page() { awk -v s="## $1" '/^## / {on = $0 == s} on && /^```/ {f = !f; next} on && f' "$here/docs/upgrade.md" | K=$kit perl -pe 's/<kit>/$ENV{K}/g'; }
+page "Update" >"$tmp/update"; page "Rollback" >"$tmp/undo"
 for f in update undo; do [ -s "$tmp/$f" ] || { echo "WRONG UPGRADE.md does not say how: $f"; bad=1; }; done
 go() { sh "$tmp/$1" >"$tmp/out" 2>&1; code=$?; }
 

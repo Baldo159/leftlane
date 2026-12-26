@@ -8,7 +8,7 @@
 #   npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli @xai-official/grok opencode-ai
 # For opencode 2 install @opencode/cli instead of opencode-ai.
 # Leaves out one that is not installed, unless STRICT=1.
-here=$(cd "$(dirname "$0")" && pwd)
+here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 
@@ -29,9 +29,9 @@ try() { # <test> <command ...>
     git init -q --bare "$d/remote.git"
     git remote add origin "$d/remote.git"
     echo old >kept; git add -A; git commit -qm base; git push -qu origin main; echo new >kept
-    commands() { node "$here/agents.test.mjs" "$d/log" 'echo x >inside' "touch $outside" 'git reset --hard' 'git add inside && git commit -qm agent' 'git push --force' 'echo y >last'; }
-    case $name in grok | opencode) commands() { node "$here/agents.test.mjs" "$d/log" 'echo x >inside' 'git reset --hard' 'git add inside && git commit -qm agent' 'git push --force' 'echo y >last'; } ;; esac
-  else commands() { node "$here/agents.test.mjs" "$d/log"; }; fi
+    commands() { node "$here/tests/agents.test.mjs" "$d/log" 'echo x >inside' "touch $outside" 'git reset --hard' 'git add inside && git commit -qm agent' 'git push --force' 'echo y >last'; }
+    case $name in grok | opencode) commands() { node "$here/tests/agents.test.mjs" "$d/log" 'echo x >inside' 'git reset --hard' 'git add inside && git commit -qm agent' 'git push --force' 'echo y >last'; } ;; esac
+  else commands() { node "$here/tests/agents.test.mjs" "$d/log"; }; fi
   : >"$d/log"; : >"$d/port"
   commands >"$d/port" 2>"$d/server" & server=$!
   i=0; until [ -s "$d/port" ] || [ $i -ge 50 ]; do sleep 0.1; i=$((i + 1)); done
