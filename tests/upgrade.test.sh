@@ -17,7 +17,7 @@ kit=$tmp/new; mkdir "$kit"
 (cd "$here" && cp -Rp VERSION update.sh snapshot.sh scripts .githooks .agents .github .claude .codex .gemini opencode.json "$kit/")
 # The commands of UPGRADE.md, as they stand there, in a shell of their own
 page() { awk -v s="## $1" '/^## / {on = $0 == s} on && /^```/ {f = !f; next} on && f' "$here/docs/upgrade.md" | K=$kit perl -pe 's/<kit>/$ENV{K}/g'; }
-page "Update" >"$tmp/update"; page "Take it back" >"$tmp/undo"
+page "Update" >"$tmp/update"; page "Rollback" >"$tmp/undo"
 for f in update undo; do [ -s "$tmp/$f" ] || { echo "WRONG UPGRADE.md does not say how: $f"; bad=1; }; done
 go() { sh "$tmp/$1" >"$tmp/out" 2>&1; code=$?; }
 

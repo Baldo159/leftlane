@@ -1,24 +1,20 @@
-# Security
+# Security Policy
 
-## Report a problem
+## Reporting a vulnerability
 
-Please report it privately: <a href="../../security/advisories/new">open a security report</a>. Don't open a public issue for it. Only the current `main` is supported.
+Report security issues privately via <a href="../../security/advisories/new">GitHub Security Advisories</a>. Do not open public issues for security vulnerabilities. Only the current `main` branch is supported.
 
-Worth a report: a way to make these scripts do harm, to get a key past the push hook, or to get out of a lock that [docs/setup.md](../docs/setup.md) promises.
+In scope: script command injection, secret-scanner bypasses in `.githooks/pre-push` or `scripts/check.sh`, or bypasses of controls promised in [docs/setup.md](../docs/setup.md).
 
-## What you let in
+## Trust model
 
-- The scripts and hooks run on your machine with your rights. Read them first, they are short.
-- `verify.sh` and the check run the code of your project. Use them on code you trust.
-- `scripts/land.sh` and `scripts/upkeep.sh` start an agent with your account.
-- Nothing is sent to us. There is no telemetry, and nothing updates itself.
+- Leftlane scripts and hooks execute locally under your OS user and credentials. Review them before installing.
+- `verify.sh` and `scripts/check.sh` execute target repository code; use only on trusted repositories.
+- `scripts/upkeep.sh` and `scripts/land.sh` invoke your local coding agent with your authenticated GitHub account.
+- Leftlane has no telemetry, remote server, or auto-updater.
 
-## What it does not protect against
+## Boundaries
 
-The hooks catch mistakes, not an attacker. An agent with a shell can get around them. Use the sandbox of your agent, and protect the default branch on GitHub.
+Local git hooks and client deny rules catch accidental mistakes, not a hostile agent with shell access. Enforce hard boundaries using native OS/container sandboxing, host network/credential isolation, and server-side GitHub branch rulesets.
 
-## Before unattended work
-
-A separate branch, worktree or model session still has the permissions of its process. Upkeep invokes the reviewer with the same agent command in the writer's worktree. A cleanup after review cannot retract an external action. A shell sandbox also needs network policy and credential isolation.
-
-Treat issue text, code comments and saved notes as untrusted input. Keep production credentials and deployment rights out of agent jobs. Inspect the selected provider's data policy before sending code or logs.
+A separate branch, git worktree, or model session shares host credentials and network permissions. Treat issue bodies, PR comments, and repository text as untrusted input, and keep production secrets and deploy privileges out of agent runners.

@@ -1,107 +1,84 @@
-# Set up a project
+# Project Setup Specification
 
-Instructions for the agent, whichever one you are. "I" is the person you work for. You do the work, I answer three questions and turn on what only I can. Work on a branch in my project. `<kit>` is your clone of this repository, outside my project. Keep what works there, and stop if there are uncommitted changes that are not yours.
+Run this procedure on a new branch in the target repository. `<kit>` is a local clone of Leftlane outside the target repository. Abort if the working tree has unrelated uncommitted changes. Preserve existing working controls.
 
-## 1. Look, then ask
+## 1. Inspect and clarify
 
-Find out yourself: the languages and package managers, the commands for install, test, format, lint and types, the default branch, the CI, how it is deployed, which agents I use, what the last ten merged pull requests changed. Leave `.env` files and `~/.claude.json` closed. `git ls-files --others --ignored --exclude-standard --directory` shows other secret files, which need a deny rule for reading. Use fake values in tests.
+Determine from the repository without reading `.env` files or `~/.claude.json`:
+- Languages, package managers, and install/test/lint/format/typecheck commands.
+- Default branch, CI workflows, deployment triggers, active coding agents, and the last 10 merged PRs.
+- Ignored secret files via `git ls-files --others --ignored --exclude-standard --directory` (add read-deny rules for them; use fake placeholders in tests).
 
-Then ask me what the files do not answer, one question at a time, each with your best guess:
+Ask the owner only what the repository cannot answer, one question at a time with a concrete recommendation:
+1. What is the worst defect this project could ship?
+2. What must never be read, deleted, or triggered (including whether merges trigger deploys)?
+3. Which agent mistakes have already recurred twice?
 
-- What is the worst thing this project could do wrong?
-- What must never be read, deleted or started? Can a merge start a deploy?
-- Which mistakes did I have to correct twice?
+Constraints:
+- **Empty repository**: agree on scope and language, build a minimal runnable slice with one real test, and commit it before running setup.
+- **Existing setup**: propose what to keep, replace, or delete. Drop rules that restate code, fix obsolete bugs, or block reversible work. Convert enforceable rules (`never`, `always`, `must`) into deny rules, hooks, or checks.
+- **Protected paths**: if existing rules forbid editing `scripts/`, `.githooks/`, `.github/`, or agent config folders, request one-time approval with the exact path list before modifying them.
 
-An empty project: ask what it will be, suggest a language, and build the smallest version that runs, with one real test. Commit that first.
-
-If there is a setup already, show me what you would keep, replace and delete. Old rules go when they repeat what the code shows, fix a mistake that no longer happens, or block something that can be undone. A ban somebody set on purpose stays. Each old line with never, always, must or don't becomes a deny rule, a hook or a check, or it goes.
-
-If the project forbids agents to edit `scripts/`, `.githooks/`, `.github/` or the folders of the agents, ask me once, with that list, if you may do it for this setup. Without my yes, change nothing there and stop.
-
-## 2. Copy
-
-**Decide on review before copying.** Ask whether I want an automated second look. Upkeep uses the writer's agent command and worktree. The instruction to leave files alone is voluntary. Each successful repair triggers another review, up to two repairs. Each call can cost tokens.
-
-Inspect the destination paths first. The commands below assume new files. For existing files, compare and merge the approved changes individually. Never replace a project policy with the kit's defaults.
+## 2. Copy baseline files
 
 ```sh
-mkdir -p scripts .agents .github/ISSUE_TEMPLATE .github/workflows
+mkdir -p scripts .github/ISSUE_TEMPLATE .github/workflows
 for f in limit stop.sh agent land.sh upkeep.sh; do cp -p <kit>/scripts/$f scripts/; done
-cp -Rp <kit>/.githooks .
-cp -p <kit>/.agents/cleanup.md <kit>/.agents/ticket.md .agents/
+cp -Rp <kit>/.githooks <kit>/.agents .
 cp -p <kit>/.github/PULL_REQUEST_TEMPLATE.md .github/
 for f in task bug epic; do cp -p <kit>/.github/ISSUE_TEMPLATE/$f.yml .github/ISSUE_TEMPLATE/; done
-git remote set-head origin -a   # if there is a remote: the hooks protect its default branch
+git remote set-head origin -a   # if a remote exists
 ```
 
-Only if I opt in and the path is absent, copy `<kit>/.agents/review.md` to `.agents/review.md`. Preserve any existing review file. If I decline or require isolation, arrange manual review. In that case, if the default branch already enables automated review, wait for an approved change to disable it there before running upkeep.
+Merge client configs for each agent the project uses (keep existing `env` and unrelated settings; remove overly broad allow rules such as `Bash(git push *)`; apply deny rules last and list any removed lines):
 
-Then for the agents I use, merged into what is there. Keep every setting that exists, such as `env`. Broad old allow rules such as `Bash(git push *)` go, because they let a forced push through without asking. Add the deny rules last, in one edit, so that they do not block the setup. If one has to go, show me each line you removed:
+| Client | Install | Notes |
+| --- | --- | --- |
+| Claude Code | `.claude/settings.json`, `CLAUDE.md` (`@AGENTS.md`) | Migrate any existing `CLAUDE.md` content into `AGENTS.md` |
+| Codex | `.codex/` | Approve hooks once with `/hooks` |
+| Gemini CLI | `.gemini/settings.json` | Start with `--sandbox` |
+| Grok Build | `.claude/settings.json` | No built-in sandbox; `--always-approve -p` for unattended runs |
+| opencode | `opencode.json` | No retry hook or sandbox; `verify.sh` flags this as `your turn` |
 
-| Agent | Copy | Also |
-|---|---|---|
-| Claude Code | `.claude/settings.json` | `CLAUDE.md` with the one line `@AGENTS.md`. Move what was in it to `AGENTS.md` |
-| Codex | `.codex/` | |
-| Gemini CLI | `.gemini/settings.json` | |
-| Grok Build | the files of Claude Code, it reads them | Trust the folder. Without my supervision: `grok --always-approve -p`, the deny list still holds |
-| opencode 1.19.6 and 2.6.7 | `opencode.json` | Use `opencode run --standalone` with version 2. Both read `AGENTS.md`, ran commands and committed without asking, and refused `git reset --hard` and `git push --force`. The shared server in version 2 and writes outside the project were not tested. Nothing sends it back on a red check, so `verify.sh` stays red if it is the only agent |
+Add project-specific irreversible commands from step 1 (such as deploys) to the Claude deny list, Codex rules, and `opencode.json`. Ensure `.gitignore` includes `.env`, `.env.*`, and `!.env.example`. If the repository already manages git hooks (`core.hooksPath` or Husky), integrate `.githooks/pre-push` there and remove `SessionStart` hooks from agent configs.
 
-Confirm the actual permissions of each client before unattended work. Grok Build and opencode get no sandbox from this setup. Test filesystem and network restrictions separately. If isolation is required and unverified, stop before running project code. Add what I named in section 1, such as a deploy, to the deny list of Claude, the rules of Codex and `opencode.json`. Bash deny rules match command text only, so start agents from the repo root, keep personal keys (`~/.ssh/**`, `~/.aws/**`) in personal settings, and give tokens minimal scope.
+## 3. Configure project gates
 
-If the project has git hooks already (`git config core.hooksPath`, husky), add the lines of `pre-push` to its own hook and take `SessionStart` out of the agent files.
+- **`scripts/check.sh`**: the only language-aware script. Runs build, format, lint, typecheck, and tests in a fresh clone (target under 2 minutes), printing failing steps and fixes. Must exit non-zero when any step or tool is missing, when zero tests pass (parse runner output), or when tracked/untracked files contain a secret key. Wrap hang-prone commands with `perl scripts/limit <seconds>`.
+- **`scripts/try.sh`**: end-to-end smoke test. Starts the real binary/service (or small consumer for a library) in a temp dir on a free port, verifies one primary success path and one rejected invalid input, cleans up, and fails on wrong output. Uses no live data or external services.
+- **Tools and MCP**: prefer CLIs (`gh`) over always-on MCP servers. Remove unused MCP servers; document every kept server in `AGENTS.md` (`MCP server \`name\`: purpose`).
+- **Second-look review**: ask whether the owner wants independent pre-PR review (`.agents/review.md`, extra token cost per PR). Delete `.agents/review.md` if declined.
+- **`.github/workflows/check.yml`**: start from [check.yml](../.github/workflows/check.yml). Job `check` runs `sh scripts/check.sh` and `sh scripts/try.sh` on pull requests and default branch. Read-only permissions, timeout set, actions SHA-pinned, no `if:` or `continue-on-error`. Leave GitHub auto-merge off when using `scripts/upkeep.sh`.
+- **`.github/CODEOWNERS`**: add only for multi-person teams (protects `/scripts/`, `/.github/`, `/.githooks/`, `/.agents/`, agent config dirs, `opencode.json`, `AGENTS.md`, `CLAUDE.md`). Omit for solo maintainers since GitHub forbids self-approval.
+- **`.github/dependabot.yml`**: start from [dependabot.yml](../.github/dependabot.yml); group monthly updates per package manager plus `github-actions`.
+- **`AGENTS.md`**: max 30 lines, zero directory trees, zero generic coding advice. Include only one runnable `sh` block (install, check, single test), step 1 answers, and non-derivable project rules.
 
-`.gitignore` gets `.env`, `.env.*` and `!.env.example`.
+## 4. Prove with fault injection
 
-## 3. Write
-
-**`scripts/check.sh`** is the only file that knows the language. It runs the tests, and format, lint and types if the project has tools for them. It works in a fresh clone, runs every step, and ends with a list of what failed and how to fix it. Aim for under two minutes. It is red when
-
-- a step fails or its tool is missing
-- no test passed. Count them in the output: many runners exit 0 without a single test
-- a tracked or new file holds a key
-
-Put `perl scripts/limit <seconds>` in front of a step that could hang. The stop hook ends the whole check after 300 seconds. If it honestly needs longer, raise `limit` in `scripts/stop.sh` and keep it below the timeout in the agent's file.
-
-**`scripts/try.sh`** uses the project like a user: it starts the real program, does the most important thing once, shows the answer, stops what it started and fails if the answer is wrong. Then it does one thing that has to be refused, such as a wrong input, and fails if it goes through. For a library, a small program that uses it. It finds its tools the way `scripts/check.sh` does, because my shell may not have the PATH of yours. No real data, nothing outside. It uses a free port and a temporary folder, so that two copies can run at once. For a change that should make something faster, measure before and after with the same input.
-
-**Tools:** a command line program such as `gh` before an MCP server, because a server can cost tokens in every session. Take out servers nobody needs. For each that stays, a line in `AGENTS.md` such as "MCP server `name`: what it is for".
-
-**`.github/workflows/check.yml`** installs the tools and runs `sh scripts/check.sh` and `sh scripts/try.sh` on pull requests and on the default branch, in a job called `check`. Read-only, with a timeout, actions pinned to a commit, no `if:`, because a skipped job counts as passed. Start from [the one here](../.github/workflows/check.yml). Deploy keys belong in a GitHub environment that only the default branch can use. And leave GitHub auto-merge off if I use `scripts/upkeep.sh`.
-
-**`.github/CODEOWNERS`**, only if a second person can approve pull requests. It names who has to approve a change to what decides what passes: `/scripts/`, `/.github/`, `/.githooks/`, `/.agents/`, the folders of the agents, `opencode.json`, `AGENTS.md` and `CLAUDE.md`. If I work alone, leave it out: GitHub lets nobody approve their own pull request, and yours are opened with my account. Then the stop hook names such a change, `scripts/land.sh` does not merge it, and I have to look at it myself.
-
-**`.github/dependabot.yml`** with every package manager you found and `github-actions`, monthly, grouped into one pull request each. Start from [the one here](../.github/dependabot.yml).
-
-**`AGENTS.md`**, at most 30 lines, only what `README.md` and the code do not say: one `sh` block with the non-standard commands for install, check and a single test, my section 1 answers, and each kept rule with a brief reason. Only commands that end and work in a fresh clone go into the block. Do not add a folder tree, generic coding advice, or tools the agent does not need.
-
-## 4. Prove
-
-Write patches that plant mistakes, and keep them outside the project. The first one switches off every test. The others give a wrong result, one of them the worst thing I named.
-
-`sh <kit>/snapshot.sh .` writes the version and what was installed to `.agents/installed`, so that `sh <kit>/update.sh .` of a later version replaces only what I did not change. Commit, then:
+Create two patches outside the repository: `no-tests.patch` (disables all tests) and `fault.patch` (plants a wrong result, ideally the worst defect from step 1). Record installed hashes and commit:
 
 ```sh
-sh <kit>/verify.sh --tool <program that runs the tests> . no-tests.patch fault.patch
+sh <kit>/snapshot.sh .
+git add -A && git commit -m "Set up Leftlane"
+sh <kit>/verify.sh --tool <test-runner> . /path/to/no-tests.patch /path/to/fault.patch
 ```
 
-It tries each part. Correct what is `blocked` until nothing is. Below each red check has to be the reason you expected. If a mistake gets through, add the missing test. Do not change `verify.sh`. If it is wrong about this project, say why.
+Resolve every `blocked` line until `verify.sh` exits `0`. Do not weaken `verify.sh`.
 
 ## 5. Hand over
 
-Open a pull request with the last output of `verify.sh`, unchanged, and what you did not test. I merge it.
-
-Then go through each line that says `your turn` with me. Give me the exact step, or offer to do it: the protection of the default branch, Dependabot, the schedule for the cleanup. Change a setting on GitHub or a schedule only after my yes. When I am done, run `verify.sh` again and show me what is left.
+Open a pull request containing the unmodified `verify.sh` output and any untested gaps. After merge, walk through each `your turn` line with the owner (branch ruleset, Dependabot alerts, upkeep schedule) and only change GitHub settings or local cron jobs after explicit approval. Re-run `verify.sh` afterward.
 
 ## Tickets
 
-I write a ticket with one of the three forms: task, bug or epic. `sh scripts/upkeep.sh ticket` does the oldest one that is mine and waits for nothing. Show me this once:
+Create issues with the `task`, `bug`, or `epic` forms, then run `sh scripts/upkeep.sh ticket` to process the oldest eligible owner-authored issue:
 
 ```mermaid
 flowchart LR
     F[Task or bug] --> A[Agent works]
-    E[Epic] -->|agent splits it| S[Sub-issues, one after the other] --> A
-    A -->|needs me| Q[Question: as a comment] -->|I answer| A
-    A -->|check is green| D[Draft pull request] -->|I merge| M[Ticket closed]
+    E[Epic] -->|Splits into| S[Ordered sub-issues] --> A
+    A -->|Needs owner| Q[Question comment] -->|Owner replies| A
+    A -->|Checks green| D[Draft PR] -->|Human merges| M[Closed]
 ```
 
-An epic stays open until I close it. To let two of its tasks run side by side, remove "blocked by" from the second.
+Epics stay open until closed manually. Remove `blocked_by` links to allow sub-tasks to run concurrently.

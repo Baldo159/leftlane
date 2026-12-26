@@ -1,60 +1,58 @@
-# Ecosystem
+# Compatibility Matrix
 
-What Leftlane works with, and how far that has been tried.
+Verified support across agent clients, languages, operating systems, and GitHub features.
 
-## Agents
+## Agent Clients
 
-"Yes" means that we saw the real program do it in a test on Linux.
+`yes` indicates verified behavior in automated Linux tests using the real CLI against a local mock LLM server (`sh tests/agents.test.sh`, run weekly in CI).
 
-| Agent | Reads `AGENTS.md` | Sent back on red, hears why | Works and commits without asking | Cannot write outside the project | `git reset --hard` refused |
-|:--|:--:|:--:|:--:|:--:|:--:|
+| Client | Reads `AGENTS.md` | Retry hook on red | Autonomous work & commit | Blocks writes outside repo | Refuses `git reset --hard` |
+| --- | :---: | :---: | :---: | :---: | :---: |
 | Claude Code | yes | yes | yes | yes | yes |
 | Codex | yes | yes | yes | yes | yes |
-| Gemini CLI | yes | yes | not tested | not tested | not possible |
+| Gemini CLI | yes | yes | not tested | not tested | unsupported by client |
 | opencode | yes | no | yes | no sandbox | yes |
 | opencode (`--standalone`) | yes | no | yes | no sandbox | yes |
-| Grok Build, formerly Cursor | yes | yes | only with `--always-approve` | no sandbox | yes |
+| Grok Build | yes | yes | `--always-approve` only | no sandbox | yes |
 
-What you do once:
+### One-time client setup
 
-- **Claude Code:** trust the folder.
-- **Codex:** trust the folder, and approve the hooks with `/hooks`. Until then Codex skips them without saying so. Its rules see only how a command starts, so they miss `git push origin main --force` and `gh api <path> -X PUT`.
-- **Gemini CLI:** trust the folder, and start it with `--sandbox`. A project cannot give it rules about commands.
-- **Grok Build:** it uses the files of Claude Code. Start it with `--always-approve` if it should not ask.
-- **opencode:** both versions refused `git push --force`. We tested version 2 with `opencode run --standalone` so it reads its own configuration. The shared server and writes outside the project were not tested. Neither version is sent back when tests fail. The push guard and the check on GitHub still hold, but the report stays blocked if it is your only agent.
+- **Claude Code**: trust the repository folder.
+- **Codex**: trust the folder and approve hooks via `/hooks` (hooks are silently skipped until approved). Codex prefix rules inspect only command prefixes, so they do not catch `git push origin main --force` or `gh api <path> -X PUT`.
+- **Gemini CLI**: trust the folder and launch with `--sandbox`. Project-level command deny rules are not supported.
+- **Grok Build**: reuses `.claude/settings.json`. Pass `--always-approve` for unattended runs.
+- **opencode**: v1 and v2 (`opencode run --standalone`) both refuse `git push --force`. Neither supports a stop retry hook or project-configured sandbox; push hooks and GitHub CI still apply, and `verify.sh` flags the gap as `your turn`.
 
-`sh tests/agents.test.sh` starts the real programs with a model that is made up, so it costs nothing. GitHub runs it every Monday with the newest versions.
-
-An agent that is not in this table still meets the push hook and the check on GitHub, and most read `AGENTS.md`.
+Unlisted clients still encounter `.githooks/pre-push` and GitHub CI, and most load `AGENTS.md`.
 
 ## Languages
 
-Any language with a command that runs its tests. Only `scripts/check.sh` knows which one it is, and the agent writes that file for your project.
+Any language with a single-command test runner works because only `scripts/check.sh` knows the project toolchain.
 
-| Language | State |
-|:--|:--|
-| Rust | tested with a small project when the scripts change, and tried on a real Rust CLI |
-| JavaScript | tested with a small Node project on every change |
-| Python | tried once, starting from an empty project |
-| Everything else | should work, not tried. If it does not, [tell us](../.github/CONTRIBUTING.md) |
+| Language | Status |
+| --- | --- |
+| JavaScript (Node) | Tested on every change (`tests/verify.test.sh`) |
+| Rust | Tested in CI on script changes (`languages.yml`) and validated on a real Rust CLI |
+| Python | Validated once on a fresh project |
+| Other | Expected to work; report issues via [CONTRIBUTING.md](../.github/CONTRIBUTING.md) |
 
-## Systems and sandboxes
+## Operating Systems & Sandboxes
 
-| System | State |
-|:--|:--|
-| Linux | tested. The sandbox of Claude Code needs `bubblewrap` and `socat`, and AppArmor on Ubuntu can stop it |
-| macOS | one setup, with opencode and a Rust project. The other agents are not tested there |
-| Windows | only through WSL2, not tested |
+| Platform | Status |
+| --- | --- |
+| Linux | Tested in CI. Claude Code sandboxing requires `bubblewrap` and `socat`; Ubuntu AppArmor profiles may block nested user namespaces |
+| macOS | Tested locally (`sh scripts/check.sh`). Full live-client sandbox sessions for Codex, Gemini CLI, and Grok Build are not verified on macOS |
+| Windows | Supported only via WSL2 (not tested in CI) |
 
-Sandbox support depends on the client and host. Verification checks settings and selected prerequisites. Test filesystem and network restrictions separately in the actual runner.
+Leftlane enables the client's native sandbox and checks prerequisites, but does not enforce host firewall or credential isolation. Validate network and filesystem boundaries in your target runner.
 
-## GitHub
+## GitHub Integration
 
-| Feature | What it is used for |
-|:--|:--|
-| Actions | the check runs on every pull request, read-only, with pinned actions |
-| Rulesets | [ruleset.json](../ruleset.json) protects the default branch: only through a pull request with a green check. Private repositories need a paid plan |
-| Dependabot | security updates, and one grouped pull request a month for each package manager |
-| Issues | forms for tasks, bugs and epics, which `scripts/upkeep.sh ticket` works through, the oldest first. Tested only against a GitHub that is made up |
+| Feature | Role |
+| --- | --- |
+| Actions | Runs `scripts/check.sh` and `scripts/try.sh` on PRs with read-only permissions and SHA-pinned actions |
+| Rulesets | [ruleset.json](../ruleset.json) enforces PR-only merges and green `check` status (paid plan required for private repos) |
+| Dependabot | Security alerts plus monthly grouped updates per ecosystem |
+| Issues | `task`, `bug`, and `epic` forms consumed by `scripts/upkeep.sh ticket` (tested against an offline mock GitHub) |
 
-GitLab and others: the hooks and the check work, because they are plain git and shell. The parts in this section do not.
+GitLab and other hosts support the git hooks, `scripts/check.sh`, and agent configs, but not `scripts/upkeep.sh`, `scripts/land.sh`, or `.github/` rulesets.

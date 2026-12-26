@@ -1,11 +1,11 @@
 # Support
 
-| You want to | Go here |
-|:--|:--|
-| Get a part from **blocked** to **clear** | The line below it in the output says why. [docs/setup.md](../docs/setup.md) says what the part has to do |
-| Update an installed setup, or take an update back | [docs/upgrade.md](../docs/upgrade.md) |
-| Report a setup that did not work | <a href="../../issues/new/choose">Open an issue</a> with the output of `verify.sh` |
-| Know if your agent or language works | [docs/ecosystem.md](../docs/ecosystem.md) |
-| Report a security problem | [SECURITY.md](SECURITY.md), never in public |
+| Need | Resource |
+| --- | --- |
+| Resolve a `blocked` item in `verify.sh` | Check the detail line below it and [docs/setup.md](../docs/setup.md) |
+| Update or roll back an installation | [docs/upgrade.md](../docs/upgrade.md) |
+| Check client, language, or OS support | [docs/ecosystem.md](../docs/ecosystem.md) |
+| Report a setup or verification bug | <a href="../../issues/new/choose">Open an issue</a> with minimal repro steps and `verify.sh` output |
+| Report a security issue | [SECURITY.md](SECURITY.md) (private advisory only) |
 
-One person maintains this in their spare time. There is no paid support and no promised response time. An issue that can be repeated with a few commands gets solved first.
+Leftlane is community-maintained with no SLA. Issues with minimal, reproducible commands are prioritized.

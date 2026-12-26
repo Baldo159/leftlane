@@ -1,56 +1,25 @@
 # Contributing
 
-The most useful thing you can send is a project where the setup did not work: its language and tools, the output of `verify.sh`, and what should have happened. <a href="../../issues/new/choose">Open an issue</a>.
+Bug reports with reproduction steps (`verify.sh` output, language/toolchain, expected vs. actual behavior) and real-world compatibility reports for untested entries in [docs/ecosystem.md](../docs/ecosystem.md) are welcome via <a href="../../issues/new/choose">GitHub Issues</a>.
 
-Just as useful: an agent, a language or a system that [docs/ecosystem.md](../docs/ecosystem.md) lists as not tested, with what happened when you tried it.
+## Development workflow
 
-For a change:
+1. Add a regression test that fails before your fix.
+2. Run the full gate: `sh scripts/check.sh` (runs all static lints and `tests/*.test.sh` except `tests/agents.test.sh`).
+3. If you modified `scripts/stop.sh`, `scripts/limit`, or any client config, also run `sh tests/agents.test.sh`.
+4. If you modified `.agents/*.md` prompts, verify prompt budgets and offline replay:
+   - `sh tests/upkeep.test.sh | grep -E '^(prompt|WRONG) '`
+   - `sh tests/replay.test.sh`
+   - `sh tests/context.test.sh`
+   - `sh tests/cleanup.test.sh` (for wrapper-cleanup prompt checks)
 
-1. Add a test that fails without it.
-2. Run `sh scripts/check.sh`. It takes about a minute.
-3. If you touched the stop hook or the settings of an agent, also run `sh tests/agents.test.sh`.
-4. Open a pull request that says what went wrong before.
+## Design rules
 
-Run `sh tests/upkeep.test.sh | grep -E '^(prompt|WRONG) '` before and after a prompt change.
-A smaller number only counts without a `WRONG` line.
-The offline agent counts calls and input bytes in order for a small ticket
-and its review. The repaired case adds a fix and another review.
-`sh tests/replay.test.sh <file>` compares another version of `.agents/ticket.md` with
-the one from 0.2.0 on five tickets. Its first lines say which losses it notices.
-
-A routine ticket stays with one writer from failing example to verified change,
-without extra planning calls: one writer call with `.agents/review.md` absent,
-one writer plus one reviewer with clean review enabled, and one writer call
-that stops without publishing on an author-only `Question:`. Independent review
-remains mandatory whenever `.agents/review.md` is present on the default branch
-(a branch cannot disable or rewrite its own review prompt), and human review
-remains mandatory before merging changes to gate or policy files, deleted,
-emptied, disabled, or renamed-away test files, or pull requests with
-`CHANGES_REQUESTED` (`scripts/land.sh` refuses to auto-merge those, while edits
-to existing non-empty test files are merged and flagged for review).
-
-Run `sh tests/cleanup.test.sh` to report before-and-after caller behavior for the
-offline wrapper-cleanup exercise (accepts equivalent simplifications, rejects
-dropped error codes, missing cleanup, or missing callers).
-
-A new rule has to catch something that really happened. A new lock has to protect something that cannot be undone. Shorter wins. Pull requests written with an agent are fine, as long as you have run them yourself.
-
-Long guides stay out of `AGENTS.md`, `CLAUDE.md` and `.agents/`, because each request pays for those. `sh tests/context.test.sh` shows what a request holds. To read one section of a guide without the rest:
+- Every new lint or check must catch a real failure mode. Every new deny rule must protect against an irreversible action. Prefer deleting or simplifying over adding layers.
+- Keep `AGENTS.md`, `CLAUDE.md`, and `.agents/*.md` concise (every session pays for them; enforced by `tests/context.test.sh`). To extract a single section from a guide without loading the whole file:
 
 ```sh
 awk -v h='## Tickets' '$0 == h {on = found = 1; print; next} /^## / {on = 0} on; END {exit !found}' docs/setup.md
 ```
 
-By sending a contribution you say that you may do so, that it is your own work or its source and license are named, and that it is released under the [MIT license](../LICENSE) of this project. The [code of conduct](CODE_OF_CONDUCT.md) applies.
-
-## Replay a failed second repair
-
-Run `sh tests/upkeep.test.sh` from the repository root. It uses a temporary Git remote and stand-ins for GitHub and the agent. Expect exit status 0 and these lines:
-
-```text
-ok    a red second repair keeps the first
-ok    a discarded second repair still counts the first
-ok    runs counts the surviving repair once
-```
-
-The branch keeps `first` and drops `red`. The draft reports one repair and the review still lists `second bug`. If the failed attempt resets `kept` to `no`, the branch and draft can both look right. The last two tests catch the wrong flag and the missing repair in the totals for that single run.
+Contributions are licensed under the [MIT License](../LICENSE) and subject to the [Code of Conduct](CODE_OF_CONDUCT.md).

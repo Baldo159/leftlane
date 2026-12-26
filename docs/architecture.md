@@ -1,35 +1,35 @@
 # Architecture
 
-Leftlane replaces prose rules with executable gates that run inside the repository and fail fast when an agent or change breaks an invariant. Natural-language instructions drift with context length and behave differently across models; hooks, sandboxes, lints, and mutation tests do not.
+Leftlane moves agent guardrails out of prose prompts and into deterministic, repository-local controls. Natural-language rules degrade as context grows and vary across models; hooks, sandboxes, static lints, and fault-injection tests enforce identical invariants on every run.
 
-## Five-Layer Defense in Depth
+## Five-Layer Enforcement Model
 
-1. **Reversible autonomy and irreversible locks**
-   - Agents execute normal commands inside their native sandbox without prompts.
-   - Only irreversible actions (deleting uncommitted work, force-pushing, skipping hooks, reading `.env` secrets, self-merging) are denied across `.claude/settings.json`, `.codex/rules/default.rules`, and `opencode.json`.
-   - `scripts/check.sh` enforces parity between Claude's `Bash(...)` deny rules and `opencode.json`.
+1. **Client permissions and sandboxing**
+   - Routine commands execute inside each client's native sandbox without confirmation prompts.
+   - Irreversible operations (`git reset --hard`, `git clean`, force-push, `--no-verify`, `.env` reads, self-merging) are denied in `.claude/settings.json`, `.codex/rules/default.rules`, and `opencode.json`.
+   - `scripts/check.sh` verifies parity between Claude `Bash(...)` deny entries and `opencode.json`.
 
-2. **Turn-level stop gate and circuit breaker**
-   - `scripts/stop.sh` intercepts turn completion across Claude Code, Codex, Gemini CLI, and Grok Build.
-   - It runs `scripts/check.sh` and `scripts/try.sh` inside a process-group timeout (`scripts/limit`) so hung child processes are terminated cleanly.
-   - It hashes `HEAD`, binary diff, untracked file contents, file modes, and symlink targets into `.git/agent-check/green`. Unchanged green states skip redundant runs, and mid-check mutations cannot stamp a broken state as green.
-   - After two consecutive red attempts, strike three asks the agent to test the shared assumption behind both failed fixes. After three consecutive red attempts, it stops blocking and notifies the owner that the work is still red.
+2. **Turn-level stop gate (`scripts/stop.sh` + `scripts/limit`)**
+   - Intercepts turn completion on Claude Code, Codex, Gemini CLI, and Grok Build.
+   - Executes `scripts/check.sh` and `scripts/try.sh` inside a dedicated process group (`scripts/limit`) so hanging child processes terminate cleanly (`SIGTERM`, grace window, `SIGKILL`).
+   - Caches a deterministic working-tree hash (`HEAD`, binary diff, untracked file contents, file modes, and symlink targets) in `.git/agent-check/green` so unchanged green states skip redundant runs and mid-check mutations cannot stamp a broken tree as green.
+   - Enforces a 3-strike circuit breaker per session: strike 3 requires testing the shared assumption behind both failed attempts; after 3 consecutive failures, the hook releases control and notifies the owner.
 
-3. **History-wide push gate**
-   - `.githooks/pre-push` blocks pushes to the default branch (`main`, `master`, or `origin/HEAD`).
-   - It scans every unpushed commit message and added diff line, including binary files containing NUL bytes, so a leaked key cannot slip through even if a later commit deleted it.
+3. **History-wide push gate (`.githooks/pre-push`)**
+   - Rejects direct pushes to the default branch (`main`, `master`, or `origin/HEAD`) after initial creation.
+   - Scans commit messages and added diff lines across all unpushed commits, including binary files containing NUL bytes, catching keys even if removed in a later commit.
 
-4. **Adversarial self-verification**
-   - `verify.sh` does not trust config files on disk. It clones the repository into throwaway directories and attacks the setup: removes the test runner from `PATH`, hangs a child process, switches off all tests via patch, plants a domain fault patch, pushes to the default branch, commits a key in history, and probes agent hooks and deny rules.
-   - Each check reports `clear` (caught), `blocked` (needs fixing), or `your turn` (requires human action).
+4. **Adversarial self-verification (`verify.sh`)**
+   - Clones the repository into disposable directories and attacks the configuration: strips the test runner from `PATH`, hangs a child process, disables all tests, injects a domain fault, pushes to the default branch, commits a key in history, and exercises client stop hooks and deny rules.
+   - Outputs `clear` (verified), `blocked` (failing control), or `your turn` (requires manual action).
 
-5. **Tamper-resistant unattended loop and merge queue**
-   - `scripts/upkeep.sh` runs in an isolated worktree and never merges. It loads `.agents/review.md` from the default branch so a branch cannot rewrite or disable its own second-look reviewer.
-   - When tests change, it tests whether they already pass on the base commit without the code change and flags suspicious warnings, gate-file edits, and `Do not touch` violations in the draft pull request body.
-   - `scripts/land.sh` refuses pull requests that delete, empty, disable, or rename test files away, or that modify gate files without human review.
+5. **Tamper-resistant unattended loop (`scripts/upkeep.sh` + `scripts/land.sh`)**
+   - `scripts/upkeep.sh` runs in isolated worktrees, never merges, and loads `.agents/review.md` from the default branch so a PR branch cannot weaken or disable its own reviewer.
+   - Warns in the draft PR body when changed tests already pass on the base commit, when gate/policy files change, or when `Do not touch` paths are modified.
+   - `scripts/land.sh` refuses to auto-merge PRs that delete, empty, disable, or rename test files away, or that alter gate files.
 
-## Verification
+## Verification Suite
 
-- `scripts/check.sh` is the single project gate run by humans, stop hooks, and CI. It checks shell/perl syntax, secret keys, markdown links, repository-name drift, POSIX portability, template cleanliness, cross-file parity, external URLs in agent-facing docs, and every `tests/*.test.sh` except `tests/agents.test.sh`.
-- `scripts/try.sh` exercises the repository like a user on a minimal project.
-- `tests/agents.test.sh` and `tests/agents.test.mjs` run all five real agent CLIs against a local zero-token mock LLM server to verify `AGENTS.md` loading, stop-hook retries, deny rules, and sandbox boundaries.
+- `scripts/check.sh` runs syntax, secret scanning, markdown link validation, naming, POSIX portability, template cleanliness, cross-file parity, external-URL checks, and all `tests/*.test.sh` suites (except `tests/agents.test.sh`).
+- `scripts/try.sh` verifies the kit end-to-end against a disposable project.
+- `tests/agents.test.sh` and `tests/agents.test.mjs` run all five real agent CLIs against a local zero-token mock LLM server to test `AGENTS.md` loading, stop-hook retries, deny rules, and sandbox boundaries.

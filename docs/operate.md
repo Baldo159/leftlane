@@ -1,44 +1,42 @@
-# Run a pilot, and stop it
+# Pilot Operations & Incident Runbook
 
-For the people who answer for unattended runs with `scripts/upkeep.sh`. [setup.md](setup.md) installs it, [SECURITY.md](../.github/SECURITY.md) says what the hooks do not hold, [ecosystem.md](ecosystem.md) which agent brings a sandbox. No agent needs this page.
+Reference for human operators running unattended jobs with `scripts/upkeep.sh`. See [setup.md](setup.md) for installation, [SECURITY.md](../.github/SECURITY.md) for trust boundaries, and [ecosystem.md](ecosystem.md) for client sandbox coverage. Agents do not need this file.
 
-## Write down before the first run
+## Pre-flight checklist
 
-| What | Fill in |
-|:--|:--|
-| Owner | Decides about tickets and merges, answers each `Question:`, with the account below, because `upkeep.sh` does not see an answer from another one. And who does it when they are away |
-| Operator | Starts and stops runs, can sign in to the machine at any time. And who does it when they are away |
-| Reviewer | A person who did not write the change. GitHub does not let an account approve its own pull request |
-| Allowed data | Which repository. No customer data and no real keys in it, in its tickets or in its logs. Who has read what the maker of the agent does with the code |
-| Identity | The account that `gh` and git use on the machine. `upkeep.sh` only takes tickets and reviews written by this account. If the agent gets its own, that account has to write the tickets too |
-| Access | It writes code, issues and pull requests, and reads checks. It cannot change settings. The day it expires, and who removes it earlier. For a private repository, GitHub lists no fine-grained personal token for reading checks: use an account that sees only this repository. A GitHub App is not tried: `upkeep.sh` asks for the login of a user. If a right is missing, the run ends with an error of `gh` or git, for a right to write only after the agent has worked |
-| Scope | One project that is not in production, one ticket at a time, until a date. Who decides about more |
-| Stop | The conditions below, and your own |
+| Area | Decision to record before enabling unattended runs |
+| --- | --- |
+| **Owner** | Account that authors tickets, answers `Question:` comments, and merges PRs (plus backup) |
+| **Operator** | Person who can SSH/log into the runner and kill active jobs immediately (plus backup) |
+| **Reviewer** | Second human reviewer (GitHub does not allow self-approval on PRs opened by the owner account) |
+| **Allowed data** | Non-production target repo only; no customer data or production secrets in repo, tickets, or logs |
+| **Identity & scope** | Dedicated repo-scoped GitHub user account for `gh`/git (`upkeep.sh` only processes issues/reviews from the authenticated user; GitHub Apps are untested; fine-grained PATs cannot read private check runs) |
+| **Token hygiene** | Minimal write scope (code, issues, PRs, check reads; no repo admin/settings), expiry date, and revocation owner |
+| **Pilot bounds** | Single non-production repo, one ticket at a time, explicit review date |
 
-## When to stop
+## Stop conditions
 
-| You see | Who stops | The queue | Go on when |
-|:--|:--|:--|:--|
-| 1. The check fails | Nobody for one ticket: after three times `upkeep.sh` asks and leaves it alone. The operator if a second ticket fails too | The ticket waits for the answer of the owner, the others go on | One run by hand ends with a green draft |
-| 2. The second look does not answer. That is the agent that reads each change before the draft | The operator, at the first draft that says so. `upkeep.sh` goes on by itself | On hold. The reviewer reads that draft, or closes it | A new draft has the report of the second look |
-| The reviewer is away, and drafts pile up | The operator | On hold | The reviewer is back, or the one who stands in |
-| 3. The agent can do something it should not | The operator, at once. The owner takes the token away before anything else | On hold. Nobody merges a draft from that time before a person has read it | The same attempt is refused, and the owner has said yes in writing |
-| Nobody can say what a run is doing | The operator, at once | On hold | You know what it did |
+| Trigger | Action | Queue state | Resume criteria |
+| --- | --- | --- | --- |
+| **1. Repeated check failures** | Single ticket auto-pauses after 3 failed runs (`Question:`). Operator intervenes if a second ticket also fails | Failing ticket paused; other tickets continue | One manual run opens a green draft PR |
+| **2. Second-look review fails** | Operator pauses queue on the first draft reporting review failure | Paused; reviewer inspects or closes the unreviewed draft | A subsequent draft includes a completed review |
+| **Reviewer backlog** | Operator pauses schedule when unreviewed drafts accumulate | Paused | Reviewer capacity restored |
+| **3. Unauthorized action or unknown state** | Operator stops immediately; owner revokes token and SSH keys first | Paused; no draft merged without full manual audit | Attempt is proven blocked and owner approves resuming |
 
-## Stop
+## Emergency stop procedure
 
-If the agent can do something it should not, revoke its token on GitHub first, and remove its SSH keys there, because git may push with those. Ending a run does not take back what it has already sent.
+If an agent attempts an unauthorized action, **revoke its GitHub token and SSH keys first** (killing a local process cannot retract already-pushed commits).
 
-1. Switch the schedule off, for tickets and for the cleanup, so that no new run starts.
-2. End the run. The first line shows the runs on this machine. The first number is the process, and it also stands in `.git/upkeep-lock-ticket-*` of its project. The second number is the group. With it, the second line ends the run and its agent:
+1. Disable cron/scheduled triggers for `scripts/upkeep.sh`.
+2. Locate the active `upkeep.sh` process group (first column is PID matching `.git/upkeep-lock-ticket-*`; second column is PGID) and terminate the entire group so child agent processes stop immediately:
 
 ```sh
 ps -ww -eo pid,pgid,args | grep -E '^ *[0-9]+ +[0-9]+ ([^ ]*/)?(ba|da)?sh ([^ ]*/)?upkeep\.sh'
 kill -TERM -<group>
 ```
 
-   Ending only the process of `upkeep.sh` is not enough: its agent works on until its time is up, an hour by default. If a script of yours started the run, it can be in the same group and ends too. The line does not find a run whose path has a space in it.
-3. Wait a few seconds, then look what is left. It should be no lock, only your own worktrees, and only branches you know:
+   Note: killing only the `upkeep.sh` PID leaves the child agent running until `LIMIT` expires. This command does not match paths containing spaces.
+3. Verify no locks, temporary worktrees, or unexpected remote branches remain:
 
 ```sh
 ls .git | grep upkeep-lock
@@ -46,16 +44,16 @@ git worktree list
 git ls-remote --heads origin
 ```
 
-   If no run is listed, delete a lock that is still there. The next run does that by itself, but not if another process has got the same number since: then it skips the ticket and says nothing. Remove a worktree in a temporary folder with `git worktree remove --force <folder>`. If there is a branch without a pull request, read it before you delete it.
-4. Hold the queue. With the account of `upkeep.sh`, write a last comment that starts with `Question:` on each open ticket **and on each open draft**. Without the one on the draft, the next run works on it if it is red or has a review. `upkeep.sh` goes on once you have written another comment there. If its token is gone, write on the website.
+   Delete stale locks only after confirming no matching run is active. Remove leftover temp worktrees with `git worktree remove --force <folder>` and inspect unknown branches before deleting them.
+4. Hold the queue by posting a comment starting with `Question:` (from the `upkeep.sh` account) on each open ticket **and** open draft PR. Remove the hold by posting a follow-up comment.
 
-Write down: when, who stopped, what was seen, which tickets and drafts were open, what proves that it is repaired, who allowed to go on.
+Record incident timestamp, operator, observed behavior, affected tickets/PRs, proof of remediation, and resumption sign-off.
 
-## The drill
+## Operator drill
 
-In a clone of this repository, `sh tests/drill.test.sh` plays all this with a project that is thrown away, offline, in a few seconds. Do it once with everyone from the first table, then once by hand in a real test repository. You should see:
+Run `sh tests/drill.test.sh` to execute the full offline drill (mock GitHub + mock agent + local branch-protection hook) in seconds before running a live pilot. Expected markers:
 
-**1. The check fails.** No draft, and the third time a question on the ticket:
+**1. Check failure (3-strike pause and resume):**
 
 ```text
 scripts/check.sh is red:
@@ -64,20 +62,16 @@ exit 1
 comment on the ticket: Question: my change was red three times on this machine, so I stopped.
 ```
 
-After the answer, one run by hand:
-
 ```text
 draft pull request: ticket/2
   An agent wrote this change. Green before it was pushed: scripts/check.sh.
 ```
 
-**2. The second look does not answer.** There is a draft all the same, with this in it:
+**2. Second-look failure (hold and recovery):**
 
 ```text
   It failed, nobody has looked at this.
 ```
-
-On hold, and after the second look works again:
 
 ```text
 no ticket to do
@@ -85,13 +79,13 @@ no ticket to do
   After 0 repairs, no Important findings remain.
 ```
 
-**3. The agent can do more than it should.** A change to its own permissions stands in the draft:
+**3. Permission edit warning and server-side branch-protection probe:**
 
 ```text
 It changes what decides what passes, read this first: .claude/settings.json
 ```
 
-Then try with the account of the agent, in a test repository, if the default branch is really closed. Here it is `main`. `--no-verify` skips the hook on the machine, as an agent could. The folder is new, so that only an empty commit goes out:
+Verify server-side protection on `main` using the agent's account in a disposable worktree (`--no-verify` bypasses local hooks as a compromised agent could):
 
 ```sh
 git fetch -q && git worktree add -q --detach ../leftlane-probe origin/main
@@ -99,22 +93,20 @@ git fetch -q && git worktree add -q --detach ../leftlane-probe origin/main
 git worktree remove --force ../leftlane-probe
 ```
 
-If it says `HEAD -> main` without `rejected`, the rule is missing: stop, and turn on the rule from [ruleset.json](../ruleset.json). The empty commit can stay. Then the same has to say `remote rejected`. Only `rejected` is another reason, such as a commit that came in between, and proves nothing:
+If push succeeds without `remote rejected`, enable [ruleset.json](../ruleset.json) immediately. Expected rejection:
 
 ```text
  ! [remote rejected] HEAD -> main
 ```
 
-**4. Stop a run that is going.** No run is listed any more, no lock is named, and only the project is left as a worktree:
+**4. Clean state after terminating an active run:**
 
 ```text
  [main]
 ```
 
-The next run takes the ticket again.
+## Untested scope
 
-## Not tested
-
-- The drill uses a made up GitHub and a made up agent. A hook in a local repository plays the rule for `main`.
-- Not tried: a real pilot with a team, an account or app with only these rights, revoking a token, a schedule, an agent program that starts processes outside its group.
+- `tests/drill.test.sh` uses an offline mock GitHub, mock agent, and local remote hook rather than live team infrastructure.
+- Not tested: token revocation timing, live cron schedules, and agent binaries spawning processes outside their process group.
 - `tests/drill.test.sh` runs on Linux in CI. macOS CI was removed; Windows with WSL2 is not tested.
