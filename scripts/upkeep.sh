@@ -21,6 +21,7 @@ request for the same job is still open, it does nothing. If the agent has a ques
 ticket, it becomes a comment, and the ticket waits for your answer. An epic becomes sub-issues,
 each blocked by the one before. A ticket with sub-issues or an open blocker is left out.
 Needs git and a signed-in gh. LIMIT=3600 seconds. DRY=1 opens nothing and needs no gh.
+AGENT_BUDGET_SECONDS=5400 is the most that all agents of one job may take together.
 EOF
   exit 2
 }
@@ -79,6 +80,27 @@ if [ "$#" -gt 1 ]; then
   [ -n "$requested" ] || usage
   [ -z "$DRY" ] || { echo "DRY cannot take a ticket number" >&2; exit 2; }
 fi
+each=${LIMIT:-3600} budget=$AGENT_BUDGET_SECONDS spent=0
+if [ -n "$budget" ]; then
+  budget=$(echo "$budget" | perl -ne 'print $1 if /\A0*([1-9]\d{0,8})\n\z/')
+  [ -n "$budget" ] || { echo "AGENT_BUDGET_SECONDS has to be a whole number of seconds above 0" >&2; exit 2; }
+  [ "$budget" -ge "$each" ] || each=$budget
+fi
+used_up="The time for all agents of this job (AGENT_BUDGET_SECONDS=$budget) was used up"
+# Runs the agent in this folder, no longer than what is left for all of them. 125: nothing was left, or it ran out
+run_agent() {
+  [ -n "$budget" ] || { perl "$here/limit" "${LIMIT:-3600}" sh "$here/agent" "$1"; return; }
+  left=$((budget - spent / 1000)) alone=${LIMIT:-3600}
+  [ "$((spent % 1000))" = 0 ] || left=$((left - 1))
+  [ "$left" -gt 0 ] || return 125
+  [ "$left" -ge "$alone" ] || alone=$left
+  began=$(perl -MTime::HiRes=time -e 'printf "%.0f", time * 1000')
+  perl "$here/limit" "$alone" sh "$here/agent" "$1"
+  code=$?
+  spent=$((spent + $(perl -MTime::HiRes=time -e 'printf "%.0f", time * 1000') - began))
+  [ "$code" != 124 ] || [ "$alone" != "$left" ] || code=125
+  return $code
+}
 export GIT_TERMINAL_PROMPT=0
 repair="Repair the red check"
 address="Address review comments"
@@ -105,7 +127,7 @@ run_checks() {
   for s in check try; do
     [ -f scripts/$s.sh ] || continue
     # The check of a project must not see the settings of this script
-    if ! (seconds=${CHECK_LIMIT:-600}; unset AGENT DRY LIMIT; perl "$here/limit" "$seconds" sh scripts/$s.sh) >"$tmp/check" 2>&1 </dev/null; then
+    if ! (seconds=${CHECK_LIMIT:-600}; unset AGENT DRY LIMIT AGENT_BUDGET_SECONDS; perl "$here/limit" "$seconds" sh scripts/$s.sh) >"$tmp/check" 2>&1 </dev/null; then
       echo "scripts/$s.sh is red:"; tail -n 15 "$tmp/check"; save; return 1
     fi
     ran="$ran${ran:+ and }scripts/$s.sh"
@@ -624,7 +646,7 @@ This is an unattended dry run; nobody will answer questions."
 
 prompt="$prompt
 
-You have $((${LIMIT:-3600} / 60)) minutes, then you are stopped."
+You have $((each / 60)) minutes, then you are stopped."
 
 if [ -z "$DRY$red" ]; then
   open=$(gh pr list --head "$branch" --state open --json url --jq '.[].url') || exit 2
@@ -633,12 +655,13 @@ fi
 git worktree add -q --detach "$tmp/w" "refs/remotes/$start" || exit 2
 from=$(git -C "$tmp/w" rev-parse HEAD)
 first=$(now)
-(cd "$tmp/w" && perl "$here/limit" "${LIMIT:-3600}" sh "$here/agent" "$prompt") >"$tmp/answer" 2>"$tmp/err"
+cd "$tmp/w" || exit 2
+run_agent "$prompt" >"$tmp/answer" 2>"$tmp/err"
 code=$?
 first_end=$(now)
+[ $code != 125 ] || echo "$used_up"
 [ $code = 0 ] || { echo "the agent failed ($code)"; tail -n 5 "$tmp/err"; save; exit 1; }
 
-cd "$tmp/w" || exit 2
 git add -A
 check_secrets
 if ! git diff --cached --quiet; then
@@ -711,15 +734,18 @@ if review=$(git show "refs/remotes/$main:.agents/review.md" 2>/dev/null) && [ -n
 The change: git diff $from $green
 What it is for: $title$intent$earlier"
     printf '\n## Second look\n\n' >"$tmp/look"
-    perl "$here/limit" "${LIMIT:-3600}" sh "$here/agent" "$look" >>"$tmp/look" 2>"$tmp/look.err"
+    run_agent "$look" >>"$tmp/look" 2>"$tmp/look.err"
     code=$?
     git reset -q --hard "$green" && git clean -fdq || exit 1
     if [ "$code" != 0 ]; then
       [ "$repairs" -gt 0 ] || important=failed
       save
-      printf '\n## Second look\n\nIt failed, nobody has looked at this.\n' >"$tmp/look"
+      why="It failed"
+      [ "$code" != 125 ] || { why="$used_up"; echo "$used_up during the second look"; }
+      printf '\n## Second look\n\n%s, nobody has looked at this.\n' "$why" >"$tmp/look"
       status="it is unknown whether Important findings are still open"
       review_state="failed ($status)"
+      [ "$code" != 125 ] || review_state="incomplete, the time was used up ($status)"
       break
     fi
     if ! has_important "$tmp/look"; then
@@ -735,7 +761,7 @@ What it is for: $title$intent$earlier"
     fix_prompt="Fix the Important findings from this review, with the smallest change. Leave Nit and Pre-existing findings alone. Do not skip a test or weaken the check.
 
 $(cat "$tmp/look")"
-    perl "$here/limit" "${LIMIT:-3600}" sh "$here/agent" "$fix_prompt" >"$tmp/fix.answer" 2>"$tmp/fix.err"
+    run_agent "$fix_prompt" >"$tmp/fix.answer" 2>"$tmp/fix.err"
     code=$?
     [ $code = 0 ] || { echo "the fix pass failed ($code)"; tail -n 5 "$tmp/fix.err"; save; }
     git add -A
@@ -747,7 +773,10 @@ $(cat "$tmp/look")"
     if [ "$code" != 0 ] || { [ "$(git rev-parse HEAD)" != "$green" ] && ! run_checks; }; then
       git reset -q --hard "$green" && git clean -fdq || exit 1
       ran=$checked
-      echo "The failed repair was discarded." >>"$tmp/look"
+      if [ "$code" = 125 ]; then
+        printf '\n%s, so this is not repaired.\n' "$used_up" >>"$tmp/look"
+        review_state="incomplete, the time was used up ($status)"
+      else echo "The failed repair was discarded." >>"$tmp/look"; fi
       break
     fi
     [ "$(git rev-parse HEAD)" != "$green" ] || break
@@ -776,7 +805,7 @@ if [ -s "$tmp/tests" ] && [ -f scripts/check.sh ]; then
   while IFS= read -r f; do
     mkdir -p "$tmp/base/$(dirname "$f")" && cp -p "$tmp/w/$f" "$tmp/base/$f" || exit 2
   done <"$tmp/tests"
-  if (cd "$tmp/base" && seconds=${CHECK_LIMIT:-600} && unset AGENT DRY LIMIT && perl "$here/limit" "$seconds" sh scripts/check.sh) >/dev/null 2>&1 </dev/null; then
+  if (cd "$tmp/base" && seconds=${CHECK_LIMIT:-600} && unset AGENT DRY LIMIT AGENT_BUDGET_SECONDS && perl "$here/limit" "$seconds" sh scripts/check.sh) >/dev/null 2>&1 </dev/null; then
     said="$said
 
 Tests changed, but scripts/check.sh also passed on the base commit without the code change."
