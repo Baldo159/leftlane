@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tests land.sh against a local remote and a gh that only pretends. Needs git.
-here=$(cd "$(dirname "$0")" && pwd)
+here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 unset CLAUDECODE CODEX_THREAD_ID GEMINI_CLI OPENCODE METHOD; export AGENT=none

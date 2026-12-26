@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tests scripts/stop.sh and scripts/limit. Needs git, jq and perl.
-here=$(cd "$(dirname "$0")" && pwd)
+here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
@@ -126,13 +126,13 @@ echo '[root](present.md)' >.agents/note2.md
 a=$(sh -c "$links_fn; links" 2>&1); code=$?
 want "check.sh links resolves .agents/*.md links against dirname or repo root" '[ $code = 0 ]'
 
-mkdir -p "$tmp/check/scripts" "$tmp/check/.githooks"
+mkdir -p "$tmp/check/scripts" "$tmp/check/.githooks" "$tmp/check/tests"
 cp -p "$here/scripts/check.sh" "$here/scripts/limit" "$tmp/check/scripts/"
 cp -p "$here/.githooks/"* "$tmp/check/.githooks/"
 cd "$tmp/check" || exit 2
 git init -q -b main
-printf 'echo ok\n' >verify.test.sh
-for t in land stop upkeep; do cp verify.test.sh "$t.test.sh"; done
+printf 'echo ok\n' >tests/verify.test.sh
+for t in land stop upkeep; do cp tests/verify.test.sh "tests/$t.test.sh"; done
 printf '#!/bin/sh\n' >scripts/agent
 echo '[bad](missing.md)' >doc.md
 printf 'ghp_%s\n' '0123456789abcdef' >token.txt
@@ -151,11 +151,11 @@ want "check.sh finds a key in a binary file" 'printf "%s" "$a" | grep -qx token.
 pem() { printf '%s %s KEY-----%b' '-----BEGIN' PRIVATE "$1"; }
 for after in '\n' '\\nMIIE'; do pem "$after" >token.txt; a=$(sh scripts/check.sh 2>&1); want "check.sh finds a private key, followed by $after" 'printf "%s" "$a" | grep -qx token.txt'; done
 pem '\0000x' >token.txt; a=$(sh scripts/check.sh 2>&1); want "but not the name of one inside a program" '! printf "%s" "$a" | grep -qx token.txt'
-rm token.txt; echo 'exit 1' >land.test.sh; echo 'echo nothing' >upkeep.test.sh; a=$(sh scripts/check.sh 2>&1)
+rm token.txt; echo 'exit 1' >tests/land.test.sh; echo 'echo nothing' >tests/upkeep.test.sh; a=$(sh scripts/check.sh 2>&1)
 want "check.sh names every test file that is red" 'printf "%s" "$a" | grep -q "^land.test.sh is red" && printf "%s" "$a" | grep -q "^upkeep.test.sh is red"'
-echo 'exit 1' >one-more.test.sh; echo 'exit 1' >agents.test.sh; rm verify.test.sh; a=$(sh scripts/check.sh 2>&1)
+echo 'exit 1' >tests/one-more.test.sh; echo 'exit 1' >tests/agents.test.sh; rm tests/verify.test.sh; a=$(sh scripts/check.sh 2>&1)
 want "check.sh runs every other test file but agents.test.sh, and misses one that is gone" 'printf "%s" "$a" | grep -q "^one-more.test.sh is red" && printf "%s" "$a" | grep -q "^verify.test.sh is red" && ! printf "%s" "$a" | grep -q "^agents.test.sh"'
-rm one-more.test.sh agents.test.sh
+rm tests/one-more.test.sh tests/agents.test.sh
 
 git init -q --bare "$tmp/remote.git"; git commit -qm base; git remote add o "$tmp/remote.git"; git checkout -q -b topic
 push() { git add -A; git commit -q --no-verify -m x; a=$(git push o topic 2>&1); code=$?; git reset -q --hard HEAD~1; }
@@ -165,13 +165,13 @@ fake sk-proj- >token.txt; push; want "the push hook refuses an sk-proj- key" '[ 
 { printf 'a\000b'; pem '\0000x\n'; } >fine.bin; push; want "but not a binary file without one" '[ $code = 0 ]'
 
 # Regression tests for check.sh portable, templates, parity, and external_refs checks
-mkdir -p "$tmp/lint/scripts" "$tmp/lint/.agents" "$tmp/lint/.claude" "$tmp/lint/.githooks"
+mkdir -p "$tmp/lint/scripts" "$tmp/lint/.agents" "$tmp/lint/.claude" "$tmp/lint/.githooks" "$tmp/lint/tests"
 cp -p "$here/scripts/check.sh" "$here/scripts/limit" "$tmp/lint/scripts/"
 cp -p "$here/.githooks/"* "$tmp/lint/.githooks/"
 cd "$tmp/lint" || exit 2
 git init -q -b main
-echo 'echo ok' >verify.test.sh
-for t in land stop upkeep; do cp verify.test.sh "$t.test.sh"; done
+echo 'echo ok' >tests/verify.test.sh
+for t in land stop upkeep; do cp tests/verify.test.sh "tests/$t.test.sh"; done
 printf '#!/bin/sh\nsed %s "s/a/b/" f\n' -i >scripts/agent
 echo 'leftlane leak' >.agents/note.md
 printf 'See https://example.com/tool\n' >AGENTS.md

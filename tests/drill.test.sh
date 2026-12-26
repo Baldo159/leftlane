@@ -5,17 +5,17 @@
 #   sh drill.test.sh
 #
 # Offline: the agent and GitHub are stand-ins, a hook in the remote plays the rule for the default branch.
-here=$(cd "$(dirname "$0")" && pwd)
+here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 unset DRY LIMIT CHECK_LIMIT TESTS
 export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
-guide=$here/OPERATE.md
+guide=$here/docs/operate.md
 bad=0
 want() { if eval "$2"; then echo "ok    $1"; else echo "WRONG $1"; cat "$tmp/out"; bad=1; fi; }
 mkdir -p "$tmp/bin" "$tmp/hub/issues"
 export HUB=$tmp/hub AGENT=$tmp/bin/agent PATH=$tmp/bin:$PATH
-sed -n "/^cat >.*bin\/gh\" <<'G'\$/,/^G\$/p" "$here/upkeep.test.sh" | sed '1d;$d' >"$tmp/bin/gh"
+sed -n "/^cat >.*bin\/gh\" <<'G'\$/,/^G\$/p" "$here/tests/upkeep.test.sh" | sed '1d;$d' >"$tmp/bin/gh"
 [ -s "$tmp/bin/gh" ] || { echo "WRONG no stand-in for gh in upkeep.test.sh"; exit 1; }
 cat >"$tmp/bin/agent" <<'A'
 #!/bin/sh
@@ -133,6 +133,6 @@ echo
 awk '/^```text$/ {on = 1; next} /^```/ {on = 0} on && NF' "$guide" >"$tmp/said"
 while IFS= read -r l; do grep -qF -- "$l" "$tmp/all" || echo "$l"; done <"$tmp/said" >"$tmp/out"
 want "OPERATE.md shows what really comes out" '[ -s "$tmp/said" ] && [ ! -s "$tmp/out" ]'
-grep -ln 'OPERATE' "$here"/AGENTS.md "$here"/CLAUDE.md "$here"/.agents/* "$here"/SETUP.md "$here"/snapshot.sh "$here"/scripts/* >"$tmp/out"
+grep -ln 'operate\.md\|OPERATE' "$here"/AGENTS.md "$here"/CLAUDE.md "$here"/.agents/* "$here"/docs/setup.md "$here"/snapshot.sh "$here"/scripts/stop.sh "$here"/scripts/upkeep.sh "$here"/scripts/land.sh "$here"/scripts/agent "$here"/scripts/limit "$here"/scripts/try.sh >"$tmp/out"
 want "no agent gets OPERATE.md by itself" '[ ! -s "$tmp/out" ]'
 exit $bad
