@@ -43,6 +43,10 @@ perl -e 'print "installing NoException helper\ncompiling HttpException.java\n"; 
 stop exc; want "red: setup lines naming Exception do not hide the first real failure" 'is ".decision == \"block\" and (.reason | utf8bytelength <= 8200 and contains(\"FAIL  real_bug: expected 1 got 2\") and contains(\"omitted\") and contains(\"final_diag\"))"'
 perl -e 'print "✖ node_test_failure (1.2ms)\n"; print "teardown $_ " . ("t" x 110) . "\n" for 1..90; print "node final diag\n"' >out
 stop nodex; want "red: node --test heavy cross marker keeps first failure and final diagnostic" 'is ".decision == \"block\" and (.reason | utf8bytelength <= 8200 and contains(\"✖ node_test_failure\") and contains(\"omitted\") and contains(\"node final diag\"))"'
+perl -e 'print "AssertionError: expected 0 errors got 1\n"; print "teardown $_ " . ("t" x 110) . "\n" for 1..90; print "assert final diag\n"' >out
+stop zeroerr; want "red: AssertionError mentioning 0 errors is not masked by pass-summary guard" 'is ".decision == \"block\" and (.reason | utf8bytelength <= 8200 and contains(\"AssertionError: expected 0 errors got 1\") and contains(\"omitted\") and contains(\"assert final diag\"))"'
+perl -e 'print "--- FAIL: test handles no errors (0.01s)\n"; print "teardown $_ " . ("t" x 110) . "\n" for 1..90; print "go final diag\n"' >out
+stop noerr; want "red: --- FAIL mentioning no errors is not masked by pass-summary guard" 'is ".decision == \"block\" and (.reason | utf8bytelength <= 8200 and contains(\"--- FAIL: test handles no errors (0.01s)\") and contains(\"omitted\") and contains(\"go final diag\"))"'
 perl -e 'print "FAIL  before_hang: assertion failed\n"; print "teardown $_ " . ("t" x 110) . "\n" for 1..90; print "waiting before hang\n"' >out
 rm red; touch hang; began=$(date +%s); export CHECK_LIMIT=1; stop three
 want "a check that hangs is ended, and the agent told why" 'is ".reason | contains(\"did not finish in 1 seconds\")" && [ $(($(date +%s) - began)) -lt 10 ]'

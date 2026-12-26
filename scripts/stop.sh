@@ -31,15 +31,15 @@ excerpt() { # keeps <= 8000 bytes; if longer, keeps the first failure, a gap mar
       my ($l) = @_;
       (my $c = $l) =~ s/\e\[[0-9;]*[A-Za-z]//g;
       return -1 if $c =~ /^\s*(?:ok\s|PASS\b|(?:✓|✔)\s)/;
-      return -1 if $c =~ /\b(?:0\s+(?:failed|failures|errors)|(?:failed|failures|errors)\s*[:=]\s*0|no\s+(?:errors|failures))\b/i
-        && $c !~ /^\s*(?:FAIL|ERROR|FATAL|WRONG|not ok\b)/;
       for my $re (
-        qr/^\s*(?:FAIL(?:ED|URE)?\b|ERROR\b|FATAL\b|WRONG\b|not ok\b|---\s*FAIL\b|(?:✕|✖|✗|✘|×)\s|E\s{2,})/,
-        qr/\b(?:AssertionError|Assertion\s+failed|assertion\b[^\n]*\bfailed|Traceback \(most recent call last\)|panicked at|panic:|[A-Za-z0-9_.]*Exception:|(?:FAIL|FAILED|FAILURE|ERROR|FATAL):|(?:error|fatal)(?:\[[^\]]+\])?:)/,
-        qr/\bFAILED\s*$/,
+        qr/^\s*(?:(?:FAIL(?:ED|URE)?|ERROR|FATAL)\b(?!\s*[:=]\s*0(?:\s*[,;)]|\s*$))|WRONG\b|not ok\b|---\s*FAIL\b|(?:✕|✖|✗|✘|×)\s|E\s{2,})/,
+        qr/\b(?:AssertionError|Assertion\s+failed|assertion\b[^\n]*\bfailed|Traceback \(most recent call last\)|panicked at|panic:|[A-Za-z0-9_.]*Exception:|(?:FAIL|FAILED|FAILURE|ERROR|FATAL):(?!\s*0(?:\s*[,;)]|\s*$))|(?:error|fatal)(?:\[[^\]]+\])?:(?!\s*0(?:\s*[,;)]|\s*$)))/,
       ) {
         if ($l =~ $re) { return $-[0]; }
         if ($c =~ $re) { return 0; }
+      }
+      if ($c =~ /\bFAILED\s*$/ && $c !~ /(?:^|\s)0\s+FAILED\s*$/) {
+        return $l =~ /\bFAILED\s*$/ ? $-[0] : 0;
       }
       return -1;
     }
