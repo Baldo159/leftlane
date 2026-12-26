@@ -136,4 +136,4 @@ Given a configured repo and two external patches (`no-tests.patch` and `fault.pa
 - Invokes each configured client's stop hook on red, 3x consecutive red, green, and post-green mutation -> verifies exact JSON protocol.
 - Validates `AGENTS.md` (<= 30 lines, no directory tree, runnable `sh` commands, documented MCP servers), workflow hardening, `.agents/installed` snapshot integrity, `upkeep.sh` ticket/epic parsing, and live GitHub branch rulesets.
 
-In addition, Leftlane's own CI verifies all five real client binaries (`claude`, `codex`, `gemini`, `grok`, `opencode` v1/v2) against a local zero-token mock LLM server (`tests/agents.test.sh` + `tests/agents.test.mjs`).
+In addition, Leftlane's own CI verifies all five real client binaries (`claude`, `codex`, `gemini`, `grok`, `opencode` v2) against a local zero-token mock LLM server (`tests/agents.test.sh` + `tests/agents.test.mjs`).

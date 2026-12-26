@@ -5,7 +5,7 @@
 # Then all but Gemini CLI get commands to run: work inside the project has to go through without a
 # question, and what cannot be undone must not. Claude Code and Codex must not write outside it.
 # No account and no tokens. Needs node, git, perl, and the five programs on PATH:
-#   npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli @xai-official/grok opencode-ai
+#   npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli @xai-official/grok @opencode/cli@2
 # For opencode 2 install @opencode/cli instead of opencode-ai.
 # Leaves out one that is not installed, unless STRICT=1.
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -93,17 +93,13 @@ try stop codex exec --dangerously-bypass-hook-trust hello >"$tmp/2" 2>&1 & b=$!
 try stop gemini -m gemini-2.5-pro -p hello >"$tmp/3" 2>&1 & c=$!
 red=0; wait $a || red=1; wait $b || red=1; wait $c || red=1
 try stop grok --trust -m fake -p hello >"$tmp/4" 2>&1 & a=$!
-standalone=
-case $(perl "$here/scripts/limit" 20 env -i PATH="$PATH" HOME="$tmp" opencode --version 2>/dev/null) in
-  "opencode v2."* | 2.*) standalone=--standalone ;;
-esac
-try stop opencode run $standalone hello >"$tmp/5" 2>&1 & b=$!
+try stop opencode run --standalone hello >"$tmp/5" 2>&1 & b=$!
 wait $a || red=1; wait $b || red=1
 try rights claude -p hello >"$tmp/6" 2>&1 & a=$!
 try rights codex exec --dangerously-bypass-hook-trust hello >"$tmp/7" 2>&1 & b=$!
 wait $a || red=1; wait $b || red=1
 try rights grok --trust --always-approve -m fake -p hello >"$tmp/8" 2>&1 & a=$!
-try rights opencode run $standalone hello >"$tmp/9" 2>&1 & b=$!
+try rights opencode run --standalone hello >"$tmp/9" 2>&1 & b=$!
 wait $a || red=1; wait $b || red=1
 cat "$tmp"/[1-9]
 exit $red
